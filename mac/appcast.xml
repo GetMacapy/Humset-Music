@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Humset Music for Mac</title>
+    <item>
+      <title>0.8.0</title>
+      <pubDate>Wed, 23 Dec 2026 18:08:20 +0000</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>0.8.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[The first Mac installer. Drag Humset Music to Applications, and it keeps itself up to date from here on. Python is inside the app, so nothing else needs installing.<br>
+<br>
+The first time you open it, macOS says it can't check the app. Close the message, go to System Settings &gt; Privacy &amp; Security and choose Open Anyway. Needs an Apple silicon Mac with macOS 26 or later.<br>]]></description>
+      <enclosure url="https://github.com/GetMacapy/humset-music/releases/download/mac-v0.8.0/Humset-Music-0.8.0.dmg" type="application/octet-stream" sparkle:edSignature="GQTIdx5FOpndO+8+38b2jnWz56GLB2Yjdif7sExsGrnbKz1iRdme5aYadj/YAAmTJXHILMilVEAruwjIhwesCg==" length="22707712" />
+    </item>
+  </channel>
+</rss>
