@@ -1,0 +1,3 @@
+#!/bin/bash
+# Run one request against the real service and print the parsed result. See core/src/bin/probe.rs.
+exec cargo run -q --release --manifest-path "$(dirname "$0")/../core/Cargo.toml" --bin probe -- "$@"

@@ -1,0 +1,14 @@
+build/
+core/target/
+mac/bridge/Generated/
+mac/HumsetMusic.xcodeproj/
+.DS_Store
+dist/
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/app/src/main/jniLibs/
+android/local.properties
+com.apple.DeveloperTools/
+issues/

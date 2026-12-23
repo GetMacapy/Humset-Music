@@ -1,0 +1,9 @@
+# Humset's own code, compiled ahead of time on install: no warm-up stutter on first scrolls and animations.
+HSPLlocal/humset/**->**(**)**
+Llocal/humset/**;
+HSPLandroidx/compose/runtime/**->**(**)**
+HSPLandroidx/compose/ui/**->**(**)**
+HSPLandroidx/compose/foundation/**->**(**)**
+HSPLandroidx/compose/animation/**->**(**)**
+Landroidx/compose/**;
+HSPLcoil3/**->**(**)**

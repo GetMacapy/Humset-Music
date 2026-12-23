@@ -1,0 +1,48 @@
+[package]
+name = "humset-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+name = "humset_core"
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen-cli"]
+
+[[bin]]
+name = "probe"
+path = "src/bin/probe.rs"
+
+[features]
+bindgen-cli = ["uniffi/cli"]
+
+[dependencies]
+uniffi = { version = "0.33", features = ["tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "process", "sync", "io-util", "fs", "net"] }
+reqwest = { version = "0.13", features = ["json", "gzip", "query"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+thiserror = "2"
+futures = "0.3"
+sha1 = "0.10"
+sha2 = "0.10"
+hex = "0.4"
+ring = "0.17"
+rand = "0.9"
+url = "2"
+log = "0.4"
+
+# Android has no system verifier reqwest can use without JNI setup; carry Mozilla's roots.
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-root-certs = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+debug = false

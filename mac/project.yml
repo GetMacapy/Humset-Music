@@ -1,0 +1,71 @@
+name: HumsetMusic
+options:
+  bundleIdPrefix: local.humset
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    ARCHS: arm64
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEAD_CODE_STRIPPING: YES
+targets:
+  CoreBridge:
+    type: framework
+    platform: macOS
+    sources:
+      - path: bridge
+        excludes:
+          - "Generated/*.h"
+          - "Generated/module.modulemap"
+    preBuildScripts:
+      - name: Build Rust core
+        script: |
+          "$SRCROOT/../scripts/build-core.sh" release
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/../build/lib/libhumset_core.a
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.humset.bridge
+        SWIFT_VERSION: "5.0"
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/bridge/Generated
+        OTHER_LDFLAGS: "$(SRCROOT)/../build/lib/libhumset_core.a -framework Security -framework SystemConfiguration -framework CoreFoundation"
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+        BUILD_LIBRARY_FOR_DISTRIBUTION: NO
+  HumsetMusic:
+    type: application
+    platform: macOS
+    sources:
+      - path: app
+    dependencies:
+      - target: CoreBridge
+    info:
+      path: app/Info.plist
+      properties:
+        CFBundleName: Humset Music
+        CFBundleDisplayName: Humset Music
+        CFBundleShortVersionString: "0.7.0"
+        CFBundleVersion: "7"
+        LSApplicationCategoryType: public.app-category.music
+        LSMinimumSystemVersion: "26.0"
+        NSHumanReadableCopyright: "MIT License. Not affiliated with YouTube or Google."
+        NSLocalNetworkUsageDescription: "Humset Music syncs with Humset Music on your phone over your home network."
+        NSBonjourServices: ["_humset._tcp"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.humset.app
+        PRODUCT_NAME: Humset Music
+        PRODUCT_MODULE_NAME: HumsetMusic
+        SWIFT_VERSION: "6.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/bridge/Generated
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        ENABLE_HARDENED_RUNTIME: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_NSPrincipalClass: NSApplication
