@@ -1,82 +1,198 @@
+<div align="center">
+
+<img src="docs/images/icon.png" width="112" alt="Humset Music icon">
+
 # Humset Music
 
-A native music player for YouTube Music on Mac (SwiftUI) and Android (Jetpack Compose), with a
-shared Rust core and yt-dlp for streams.
+**A fast, native player for YouTube Music on Mac and Android.**
 
-**Not affiliated with, endorsed by or connected to YouTube or Google.** YouTube and YouTube Music are
-trademarks of Google LLC. The app plays audio outside YouTube's own player, which may go against
-YouTube's terms of service. You are responsible for how you use it; please support the artists you
-listen to. YouTube sometimes refuses requests ("confirm you're not a bot"): the app waits, plays saved
-songs meanwhile and tries again. It does not try to get around that check.
+Real SwiftUI on the Mac. Real Jetpack Compose on Android. One Rust core behind both.
 
-## Build and run
+[![Latest release](https://img.shields.io/github/v/release/GetMacapy/humset-music?color=FF5B3A&label=release)](https://github.com/GetMacapy/humset-music/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-121214)](LICENSE)
+![macOS 26+](https://img.shields.io/badge/macOS-26%2B-555?logo=apple&logoColor=white)
+![Android 10+](https://img.shields.io/badge/Android-10%2B-555?logo=android&logoColor=white)
 
-Needs Xcode, Rust, XcodeGen and Python 3.10+ (Homebrew's is used first).
+[**Download for Android**](https://github.com/GetMacapy/humset-music/releases/latest) · [Build for Mac](#mac) · [Features](#features) · [How it works](#how-it-works) · [FAQ](#faq)
 
-    scripts/build-core.sh
-    xcodegen generate --spec mac/project.yml
-    xcodebuild -project mac/HumsetMusic.xcodeproj -scheme HumsetMusic -derivedDataPath build/dd build
-    open "build/dd/Build/Products/Debug/Humset Music.app"
+<img src="docs/images/hero.webp" alt="Humset Music on a Mac, with the Android app in front of it">
 
-The first command generates the Swift bindings before XcodeGen lists the project sources.
-Xcode rebuilds the Rust core and bindings when building the app. On first launch the app installs yt-dlp and Deno into
-`~/Library/Application Support/Humset Music/helpers`, checking each published checksum.
+</div>
 
-For an optimised build add `-configuration Release`; it ends up in `build/dd/Build/Products/Release`.
-A finished copy is in `dist/Humset Music.app`.
+## Why Humset Music
 
-The Mac app has what the Android app has: likes that go to YouTube, playlists of its own, downloads,
-equalizer, speed and pitch, sleep timer, themes and a settings window. Backups open in both. The pieces:
-`Models/Prefs.swift` (settings), `Images/Look.swift` (themes and glass), `Player/Sound.swift` (equalizer),
-`Player/SongFeed.swift` (streaming and the cache of streamed songs), `Models/Downloads.swift`.
+Most players for YouTube Music are the website in a window. Humset Music is two native apps: they start quickly,
+follow the platform they run on, and keep playing when the network doesn't. Your phone and your Mac know about each
+other, so you can start a song on one and carry on with it on the other.
 
-To try a build without touching your library, phone or Keychain, run it with `HUMSET_TEST_DATA` set to
-an empty folder. Built with `SWIFT_ACTIVE_COMPILATION_CONDITIONS=HUMSET_TEST` it also follows a
-`steps.txt` put in that folder and saves pictures of its windows there (`mac/app/Testing/TestDriver.swift`).
+## Features
 
-The Android app: `scripts/build-android.sh`, which writes `dist/Humset-Music.apk`. Its look lives in
-`ui/Theme.kt` (colors, type), `ui/Glass.kt` (the glass itself) and `ui/Dock.kt` (the tabs and mini player).
+**Listening**
+- The next song is loaded ahead of time, so it follows without a wait
+- Synced lyrics, with a choice of versions and an option to show them in Latin letters
+- Radio from any song, and autoplay when the queue runs out
+- Songs you have heard are kept, so they start at once the next time
+- Playback that recovers by itself after a dropped connection
 
-The Android app finds new versions in the releases of `GetMacapy/humset-music` (set `HUMSET_RELEASES_REPO` to a GitHub `owner/repo` to use another). To publish one: raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, commit, push, then run `scripts/release-android.sh "What changed"`.
-The same variable sets the destination for `scripts/release-android.sh`. Releases are signed with the
-debug key of the Mac that builds them, and the app only installs an update signed with the same key as itself.
+**Sound**
+- Five-band equalizer with presets, extra bass and loudness
+- Speed and pitch, fades between songs, and a way to hurry through silence
+- Sleep timer, by minutes or at the end of the song
 
-The app ID is `local.humset.app` on Mac and Android. Install it separately, import a Humset Music
-backup if needed, and pair the two new installs using the code shown on the Mac.
+**Your music**
+- Search, albums, artists, playlists, moods and genres
+- Works without an account. Sign in to see your library and send your likes to YouTube
+- Playlists of your own, kept on your device
+- Downloads for listening offline, and copies in your Music folder for other apps
 
-## The bridge: phone and Mac together
+**Phone and Mac together**
+- See and control what the other device is playing
+- Move the music across, at the same spot in the song
+- Direct over your home Wi-Fi and encrypted, with nothing in between
 
-Once the phone is paired (Settings on the Mac, "Your Mac" on the phone), the two keep a
-connection open on the same Wi-Fi. Each shows what the other plays, can control it, and can
-take the music over where it is. On the Mac it lives in the menu bar and the player bar, on the
-phone in a strip above the mini player and in the full player.
+**Your look**
+- Eight themes, each in light and dark, with true black for OLED screens
+- Colors taken from the album cover, or an accent you choose
+- Liquid, frosted or solid glass, plus cover, corner and title styles
 
-- `core/src/link.rs`: the connection. It runs on the sync port, keys come from the pairing
-  token (which is never sent on it) and every message is sealed.
-- Moving music never leaves a gap in silence: the old device stops only once the new one plays.
-- `mac/app/Models/Bridge.swift` and `mac/app/Views/MenuBar.swift` on the Mac, `Link.kt` and
-  `ui/Devices.kt` on Android. `ReadyService` keeps the phone reachable while its app is closed.
+## Screenshots
 
-## Layout
+### Android
 
-    core/           Rust, shared by both apps: api, parse, store, queue, stream, lyrics, updater, sync, link
-    mac/            The Mac app; project.yml makes its Xcode project
-    mac/app/        SwiftUI app: Views, Models, Player, Images
-    mac/app/AppIcon.icon  App icon (opens in Icon Composer)
-    mac/bridge/     CoreClient, the one actor around the generated bindings (Generated/)
-    android/        Jetpack Compose app on the same Rust core
-    core/fixtures/  Saved YouTube responses (signed out)
-    tools/probe     search · page · radio · lyrics · stream · measure · live · helpers
+<img src="docs/images/android.webp" alt="Android: home, now playing, synced lyrics and equalizer">
 
-## Tests
+### Mac
 
-    cd core && cargo test          # parsers on fixtures, queue invariants, store
-    tools/probe live               # the daily live check
-    tools/probe measure 50         # milestone 0 lookup timing
+| Now playing, with synced lyrics | A light theme |
+| :---: | :---: |
+| <img src="docs/images/mac-lyrics.webp" alt="Mac: now playing with synced lyrics"> | <img src="docs/images/mac-light.webp" alt="Mac: an album in the light Starlight theme"> |
+
+<sub>The songs, artists, lyrics and covers in these pictures are invented for the screenshots.</sub>
+
+## Install
+
+### Android
+
+Needs Android 10 or later on a 64-bit ARM phone, which is nearly all of them.
+
+1. Download the APK from the [latest release](https://github.com/GetMacapy/humset-music/releases/latest).
+2. Open it, and allow your browser or file manager to install apps if Android asks.
+3. That's it. New versions show up in the app, under **Settings › Updates**.
+
+### Mac
+
+Needs an Apple silicon Mac with macOS 26 or later. There is no ready-made download yet, so you build it yourself.
+You need [Xcode](https://developer.apple.com/xcode/), [Rust](https://rustup.rs) and [Homebrew](https://brew.sh):
+
+```sh
+brew install xcodegen python
+git clone https://github.com/GetMacapy/humset-music.git
+cd humset-music
+scripts/build-core.sh
+xcodegen generate --spec mac/project.yml
+xcodebuild -project mac/HumsetMusic.xcodeproj -scheme HumsetMusic -configuration Release -derivedDataPath build/dd build
+open "build/dd/Build/Products/Release/Humset Music.app"
+```
+
+Python 3.10 or later stays needed to play music, because it runs the playback helper. To build the Android app, see the
+[developer guide](docs/DEVELOPMENT.md#android).
+
+### Connect your phone and Mac
+
+With both on the same Wi-Fi, choose **Settings › Phone and menu bar** on the Mac to pair a phone. On the phone, open
+**Settings › Your Mac**, tap your Mac and enter the code it shows.
+
+<details>
+<summary><b>Mac keyboard shortcuts</b></summary>
+
+| Shortcut | Does |
+| --- | --- |
+| <kbd>Space</kbd> | Play or pause |
+| <kbd>⌘</kbd> <kbd>→</kbd> / <kbd>⌘</kbd> <kbd>←</kbd> | Next or previous song |
+| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>→</kbd> / <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>←</kbd> | Forward or back in the song |
+| <kbd>⌘</kbd> <kbd>↑</kbd> / <kbd>⌘</kbd> <kbd>↓</kbd> | Volume |
+| <kbd>⌘</kbd> <kbd>L</kbd> | Like the song |
+| <kbd>⌘</kbd> <kbd>F</kbd> | Search |
+| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>L</kbd> | Now playing and lyrics |
+| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>U</kbd> | Queue |
+| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd> | Equalizer on or off |
+| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>S</kbd> / <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>R</kbd> | Shuffle, repeat |
+| <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>O</kbd> | Open a copied YouTube link |
+
+</details>
+
+## How it works
+
+```mermaid
+flowchart LR
+    mac["Mac app<br/>SwiftUI"] --> core
+    android["Android app<br/>Jetpack Compose"] --> core
+    core["Rust core<br/>search, library, queue, cache, sync"] --> ytm["YouTube Music"]
+    core --> helper["yt-dlp<br/>finds the audio"]
+    core --> lyrics["LRCLIB<br/>synced lyrics"]
+    mac <-. "encrypted, on your Wi-Fi" .-> android
+```
+
+The Rust core does everything that isn't on screen, so both apps behave the same way. Each app is written for its own
+platform on top of it, through bindings made by [UniFFI](https://github.com/mozilla/uniffi-rs). The audio is found by
+[yt-dlp](https://github.com/yt-dlp/yt-dlp), which the app downloads on first launch, checks against its published
+checksum and keeps up to date.
+
+## Privacy
+
+- No analytics, no ads and no Humset server. The apps talk to YouTube, Google (when you sign in), LRCLIB for lyrics and
+  GitHub for updates.
+- Your sign-in is kept in the Mac's Keychain, or encrypted with a key from Android's Keystore. Looking up a song's audio
+  never uses your account.
+- History, playlists, downloads and settings stay on your devices.
+
+## FAQ
+
+<details>
+<summary><b>Why does it say YouTube wants to check I'm a person?</b></summary>
+
+YouTube sometimes refuses requests from a network for a while. Humset Music doesn't try to get around that. It waits,
+plays songs you already have, and tries again by itself. Switching between Wi-Fi and mobile data often helps, and
+downloaded songs always play.
+</details>
+
+<details>
+<summary><b>Do I need YouTube Premium, or an account?</b></summary>
+
+Neither is needed to search and listen. Signing in adds your library and your likes.
+</details>
+
+<details>
+<summary><b>Is this an official YouTube app?</b></summary>
+
+No. See the [disclaimer](#disclaimer).
+</details>
+
+<details>
+<summary><b>Is there a version for iPhone, Windows or Linux?</b></summary>
+
+No, only Mac and Android.
+</details>
+
+## Contributing
+
+Bug reports and pull requests are welcome. For a bug, please [open an issue](https://github.com/GetMacapy/humset-music/issues)
+with your device, the app's version and what you did. The [developer guide](docs/DEVELOPMENT.md) covers building, testing
+and how the code is laid out.
+
+## Disclaimer
+
+Humset Music is an independent project. It is **not affiliated with, endorsed by or connected to YouTube or Google**.
+YouTube and YouTube Music are trademarks of Google LLC. The app plays audio outside YouTube's own player, which may go
+against YouTube's terms of service, and you are responsible for how you use it. Please support the artists you listen to.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). It covers this project's own code. Libraries, and the tools the app downloads
-when it first runs (yt-dlp and, on the Mac, Deno), keep their own licenses. The Mona Sans font in the Android app is under the SIL
-Open Font License (`android/app/src/main/assets/licenses/MonaSans-OFL.txt`). `core/fixtures/` holds
-YouTube responses saved for tests; the content they describe belongs to its owners.
+[MIT](LICENSE), for this project's own code. Libraries, and the tools the app downloads (yt-dlp and, on the Mac, Deno),
+keep their own licenses. The Mona Sans font in the Android app is under the
+[SIL Open Font License](android/app/src/main/assets/licenses/MonaSans-OFL.txt). `core/fixtures/` holds YouTube responses
+saved for tests; what they describe belongs to its owners.
+
+Built with the help of [yt-dlp](https://github.com/yt-dlp/yt-dlp), [LRCLIB](https://lrclib.net),
+[UniFFI](https://github.com/mozilla/uniffi-rs), [Chaquopy](https://chaquo.com/chaquopy/) and
+[Media3](https://github.com/androidx/media).
