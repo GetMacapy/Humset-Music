@@ -21,7 +21,7 @@ if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
   echo "Version $VERSION is already published. Raise the version in mac/project.yml first." >&2
   exit 1
 fi
-LAST=$(sed -n 's/.*<sparkle:version>\(.*\)<.*/\1/p' mac/appcast.xml 2>/dev/null | head -1)
+LAST=$(sed -n 's/.*<sparkle:version>\(.*\)<.*/\1/p' mac/appcast.xml 2>/dev/null | head -1 || true)
 if [ "$BUILD" -le "${LAST:-0}" ]; then
   echo "CFBundleVersion must be higher than $LAST." >&2
   exit 1
