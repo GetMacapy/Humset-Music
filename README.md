@@ -13,7 +13,7 @@ Real SwiftUI on the Mac. Real Jetpack Compose on Android. One Rust core behind b
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-555?logo=apple&logoColor=white)
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-555?logo=android&logoColor=white)
 
-[**Download for Android**](https://github.com/GetMacapy/humset-music/releases/latest) · [Build for Mac](#mac) · [Features](#features) · [How it works](#how-it-works) · [FAQ](#faq)
+[**Download for Mac**](https://github.com/GetMacapy/humset-music/releases/download/mac-v0.8.0/Humset-Music-0.8.0.dmg) · [**Download for Android**](https://github.com/GetMacapy/humset-music/releases/latest) · [Features](#features) · [How it works](#how-it-works) · [FAQ](#faq)
 
 <img src="docs/images/hero.webp" alt="Humset Music on a Mac, with the Android app in front of it">
 
@@ -81,21 +81,15 @@ Needs Android 10 or later on a 64-bit ARM phone, which is nearly all of them.
 
 ### Mac
 
-Needs an Apple silicon Mac with macOS 26 or later. There is no ready-made download yet, so you build it yourself.
-You need [Xcode](https://developer.apple.com/xcode/), [Rust](https://rustup.rs) and [Homebrew](https://brew.sh):
+Needs an Apple silicon Mac with macOS 26 or later. Everything it uses is inside, or downloaded the first time it opens.
 
-```sh
-brew install xcodegen python
-git clone https://github.com/GetMacapy/humset-music.git
-cd humset-music
-scripts/build-core.sh
-xcodegen generate --spec mac/project.yml
-xcodebuild -project mac/HumsetMusic.xcodeproj -scheme HumsetMusic -configuration Release -derivedDataPath build/dd build
-open "build/dd/Build/Products/Release/Humset Music.app"
-```
+1. Download [the installer](https://github.com/GetMacapy/humset-music/releases/download/mac-v0.8.0/Humset-Music-0.8.0.dmg), open it and drag Humset Music to Applications.
+2. Open the app. The first time, macOS says it can't check it, because it isn't signed with a paid Apple developer
+   account. Close that message, go to **System Settings › Privacy & Security**, and choose **Open Anyway**.
+3. That's it. The app looks for new versions every day and offers to install them. You can also choose
+   **Humset Music › Check for Updates…**
 
-Python 3.10 or later stays needed to play music, because it runs the playback helper. To build the Android app, see the
-[developer guide](docs/DEVELOPMENT.md#android).
+To build either app yourself, see the [developer guide](docs/DEVELOPMENT.md).
 
 ### Connect your phone and Mac
 
@@ -188,11 +182,11 @@ against YouTube's terms of service, and you are responsible for how you use it. 
 
 ## License
 
-[MIT](LICENSE), for this project's own code. Libraries, and the tools the app downloads (yt-dlp and, on the Mac, Deno),
-keep their own licenses. The Mona Sans font in the Android app is under the
+[MIT](LICENSE), for this project's own code. Libraries, the tools the app downloads (yt-dlp and, on the Mac, Deno),
+and Sparkle and Python inside the Mac app keep their own licenses. The Mona Sans font in the Android app is under the
 [SIL Open Font License](android/app/src/main/assets/licenses/MonaSans-OFL.txt). `core/fixtures/` holds YouTube responses
 saved for tests; what they describe belongs to its owners.
 
 Built with the help of [yt-dlp](https://github.com/yt-dlp/yt-dlp), [LRCLIB](https://lrclib.net),
-[UniFFI](https://github.com/mozilla/uniffi-rs), [Chaquopy](https://chaquo.com/chaquopy/) and
+[UniFFI](https://github.com/mozilla/uniffi-rs), [Sparkle](https://sparkle-project.org), [Chaquopy](https://chaquo.com/chaquopy/) and
 [Media3](https://github.com/androidx/media).

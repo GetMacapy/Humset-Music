@@ -45,18 +45,35 @@ targets:
       - path: app
     dependencies:
       - target: CoreBridge
+      # From scripts/fetch-mac.sh, like the Python below.
+      - framework: ../build/sparkle/Sparkle.framework
+        embed: true
+    postBuildScripts:
+      - name: Add Python
+        script: |
+          FROM="$SRCROOT/../build/python"
+          TO="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/python"
+          mkdir -p "$TO"
+          rsync -a --delete "$FROM/" "$TO/"
+          cp "$SRCROOT/../build/sparkle/LICENSE" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Sparkle-LICENSE.txt"
+        basedOnDependencyAnalysis: false
     info:
       path: app/Info.plist
       properties:
         CFBundleName: Humset Music
         CFBundleDisplayName: Humset Music
-        CFBundleShortVersionString: "0.7.0"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "0.8.0"
+        CFBundleVersion: "8"
         LSApplicationCategoryType: public.app-category.music
         LSMinimumSystemVersion: "26.0"
         NSHumanReadableCopyright: "MIT License. Not affiliated with YouTube or Google."
         NSLocalNetworkUsageDescription: "Humset Music syncs with Humset Music on your phone over your home network."
         NSBonjourServices: ["_humset._tcp"]
+        # Updates (Sparkle). A download is installed only if it is signed with the private half of this key.
+        SUFeedURL: https://raw.githubusercontent.com/GetMacapy/humset-music/main/mac/appcast.xml
+        SUPublicEDKey: DkSzlkTpjY9c7tU44Ko7CDlVR4NmzNPIBOZMqlpzfUo=
+        SUEnableAutomaticChecks: true
+        SUVerifyUpdateBeforeExtraction: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.humset.app

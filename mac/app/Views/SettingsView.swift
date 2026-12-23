@@ -495,7 +495,10 @@ private struct AboutPage: View {
                     Text("Humset Music").font(.title3.weight(.semibold))
                     Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").foregroundStyle(.secondary)
                 }
+                Spacer()
+                Button("Check for Updates…") { Updater.shared.check() }.disabled(!Updater.shared.canCheck)
             }
+            Toggle("Look for new versions every day", isOn: Binding(get: { Updater.shared.daily }, set: { Updater.shared.daily = $0 }))
         }
         Section {
             LabeledContent("yt-dlp", value: model.helper?.ytdlpVersion ?? "not installed")
@@ -503,12 +506,12 @@ private struct AboutPage: View {
             LabeledContent("Python", value: model.helper?.python ?? "not found")
             if let ms = model.player.lastStartMs { LabeledContent("Last click to sound", value: "\(ms) ms") }
             HStack {
-                Button("Check for Update") { run { await model.checkHelpers(force: true) } }
+                Button("Update yt-dlp") { run { await model.checkHelpers(force: true) } }
                 Button("Use Previous yt-dlp") { run { await model.rollbackHelpers() } }
                 if busy { ProgressView().controlSize(.small) }
             }
         } header: { Text("Playback helpers") } footer: {
-            Note(model.helper?.message.isEmpty == false ? model.helper!.message : "YouTube changes now and then. If songs stop playing, check for an update here.")
+            Note(model.helper?.message.isEmpty == false ? model.helper!.message : "YouTube changes now and then. If songs stop playing, update yt-dlp here.")
         }
         .task { model.helper = await model.client.helperStatus() }
     }

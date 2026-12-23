@@ -379,7 +379,8 @@ impl Inner {
 
     async fn spawn(&self, python: &str, script: &Path) -> Result<Worker> {
         let mut cmd = Command::new(python);
-        cmd.arg("-I").arg(script);
+        // -B: the Python inside the Mac app must not write into the signed app.
+        cmd.args(["-I", "-B"]).arg(script);
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
         cmd.current_dir(&self.helpers);
         cmd.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin");
@@ -435,6 +436,11 @@ fn key(id: &str, low: bool) -> String {
 
 fn python_candidates() -> Vec<String> {
     let mut out = vec![];
+    // The Mac app carries its own: Contents/MacOS/../Resources/python.
+    let own = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.parent()?.join("Resources/python/bin/python3")));
+    if let Some(p) = own.filter(|p| p.exists()) {
+        out.push(p.to_string_lossy().into_owned());
+    }
     for p in [
         "/opt/homebrew/bin/python3",
         "/usr/local/bin/python3",

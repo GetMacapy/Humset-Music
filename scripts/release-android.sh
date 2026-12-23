@@ -22,5 +22,5 @@ ANDROID_HOME=${ANDROID_HOME:-$HOME/Library/Android/sdk} scripts/build-android-co
 (cd android && JAVA_HOME=$(/usr/libexec/java_home -v 21) ANDROID_HOME=${ANDROID_HOME:-$HOME/Library/Android/sdk} ./gradlew -q assembleRelease)
 mkdir -p dist
 cp android/app/build/outputs/apk/release/app-release.apk "dist/Humset-Music-$VERSION.apk"
-gh release create "v$VERSION" "dist/Humset-Music-$VERSION.apk" --repo "$HUMSET_RELEASES_REPO" --title "Humset Music $VERSION" --notes "$NOTES"
+gh release create "v$VERSION" "dist/Humset-Music-$VERSION.apk" --repo "$HUMSET_RELEASES_REPO" --title "Humset Music $VERSION" --latest --notes "$NOTES"
 echo "Published Humset Music $VERSION to $HUMSET_RELEASES_REPO"

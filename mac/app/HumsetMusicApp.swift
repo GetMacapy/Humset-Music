@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var clickMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Updater.shared.start()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == 49, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
                   !(NSApp.keyWindow?.firstResponder is NSText),
@@ -103,6 +104,10 @@ struct AppCommands: Commands {
             Divider()
             Button("Open Copied Link") { model.openCopiedLink() }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
+        }
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { Updater.shared.check() }
+                .disabled(!Updater.shared.canCheck)
         }
         CommandGroup(after: .appSettings) {
             if model.signedIn {

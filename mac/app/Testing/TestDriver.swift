@@ -64,6 +64,13 @@ enum TestDriver {
         case "seekend": m.player.seek(to: m.player.duration - (Double(a) ?? 5))
         case "sleep": m.player.setSleep(minutes: Int(a))
         case "like": m.player.toggleLike()
+        case "update": Updater.shared.check()
+        case "windows": say("WINDOWS \(NSApp.windows.filter(\.isVisible).map { w in "\(w.title) \(buttons(w.contentView).map(\.title))" })")
+        case "press":
+            // A button in any window, by its title: Sparkle's own windows have no other way in.
+            let b = NSApp.windows.filter(\.isVisible).flatMap { buttons($0.contentView) }.first { $0.title == a && $0.isEnabled }
+            say("PRESS \(a): \(b != nil)")
+            b?.performClick(nil)
         case "make": m.playlists.create(a, m.player.queue.entries.map(\.track))
         case "ask": m.asking = a == "link" ? .fromLink : .newPlaylist([])
         case "download": if let t = m.player.current?.track { m.downloads.add([t], copyTo: a == "copy" ? "" : nil) }
@@ -77,6 +84,11 @@ enum TestDriver {
     }
 
     private static var main: NSWindow? { NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true } }
+
+    private static func buttons(_ v: NSView?) -> [NSButton] {
+        guard let v else { return [] }
+        return ((v as? NSButton).map { [$0] } ?? []) + v.subviews.flatMap { buttons($0) }
+    }
 
     private static func shoot(_ name: String, _ dir: URL) {
         let settings = name.hasPrefix("set"), sheet = name.hasPrefix("ask")

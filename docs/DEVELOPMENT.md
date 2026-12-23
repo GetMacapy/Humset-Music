@@ -24,20 +24,39 @@ Good places to start:
 
 ## Mac
 
-Needs Xcode, Rust, XcodeGen and Python 3.10 or later (Homebrew's is used first).
+Needs [Xcode](https://developer.apple.com/xcode/), [Rust](https://rustup.rs) and XcodeGen (`brew install xcodegen`).
 
+    scripts/fetch-mac.sh
     scripts/build-core.sh
     xcodegen generate --spec mac/project.yml
     xcodebuild -project mac/HumsetMusic.xcodeproj -scheme HumsetMusic -derivedDataPath build/dd build
     open "build/dd/Build/Products/Debug/Humset Music.app"
 
-The first command makes the Swift bindings, which XcodeGen needs to find. After that Xcode rebuilds the core by itself.
-On first launch the app puts yt-dlp and Deno in `~/Library/Application Support/Humset Music/helpers`, checking each
-published checksum.
+The first command downloads Sparkle and a small Python, both fixed versions, which go inside the app. The second makes
+the Swift bindings, which XcodeGen needs to find. After that Xcode rebuilds the core by itself. On first launch the app
+puts yt-dlp and Deno in `~/Library/Application Support/Humset Music/helpers`, checking each published checksum.
+
+`scripts/build-mac.sh` does all of this and makes the installer, `dist/Humset-Music-<version>.dmg`. It also needs
+Python 3.10 or later on the Mac.
 
 To try a build without touching your library, phone or Keychain, run it with `HUMSET_TEST_DATA` set to an empty folder.
 Built with `SWIFT_ACTIVE_COMPILATION_CONDITIONS=HUMSET_TEST` it also follows a `steps.txt` put in that folder and saves
 pictures of its windows there (`mac/app/Testing/TestDriver.swift`).
+
+### Releases
+
+The app updates itself with [Sparkle](https://sparkle-project.org). It reads `mac/appcast.xml` from the main branch, and
+installs a download only if it is signed with the project's update key. To publish a version:
+
+1. Raise `CFBundleShortVersionString` and `CFBundleVersion` in `mac/project.yml`.
+2. Commit and push.
+3. Run `scripts/release-mac.sh "What changed"`.
+
+It publishes the installer as `mac-v<version>`, then commits the new appcast and the README's download link. These
+releases aren't marked as the latest one, because that is where the Android app looks for its own updates.
+
+The private half of the key is in the maintainer's keychain, never in the repository. To release a fork, make a key with
+`build/sparkle/bin/generate_keys` and change `SUPublicEDKey` and `SUFeedURL`.
 
 ## Android
 
