@@ -19,10 +19,11 @@ android {
         manifestPlaceholders["releasesRepository"] = releasesRepository
         minSdk = 29
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.6.4"
-        // The Rust core is built for phones only (scripts/build-android-core.sh).
-        ndk { abiFilters += "arm64-v8a" }
+        versionCode = 12
+        versionName = "0.6.5"
+        // Android refuses to install an app without its kind of native code (INSTALL_FAILED_NO_MATCHING_ABIS).
+        // scripts/build-android-core.sh builds the Rust core for the same list.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     buildTypes {
@@ -43,7 +44,8 @@ android {
 
 chaquopy {
     defaultConfig {
-        version = "3.13"
+        // The newest Python that Chaquopy has for 32-bit phones: 3.12 and later are 64-bit only.
+        version = "3.11"
         // yt-dlp itself is downloaded at run time (checksum-verified), as on the Mac.
         pyc { src = false }
     }

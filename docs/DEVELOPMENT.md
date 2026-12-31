@@ -60,9 +60,9 @@ The private half of the key is in the maintainer's keychain, never in the reposi
 
 ## Android
 
-Needs JDK 21, the Android SDK with an NDK, and Rust with the Android target:
+Needs JDK 21, the Android SDK with an NDK, and Rust with the Android targets:
 
-    rustup target add aarch64-linux-android
+    rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
     scripts/build-android.sh
 
 This writes `dist/Humset-Music.apk`. The scripts are written for a Mac, and use the SDK in `ANDROID_HOME`, or

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the Android app: the Rust core for arm64 phones, then a release APK signed with the local debug key.
+# Builds the Android app: the Rust core for every kind of device, then a release APK signed with the local debug key.
 # Output: dist/Humset-Music.apk. Install with: adb install -r dist/Humset-Music.apk
 set -euo pipefail
 cd "$(dirname "$0")/.."
