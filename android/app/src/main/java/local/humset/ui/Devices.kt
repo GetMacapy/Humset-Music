@@ -54,8 +54,9 @@ import uniffi.humset_core.LinkStatus
 @Composable
 fun MacStrip(mac: Mac, open: () -> Unit) {
     val track = mac.state?.track ?: return
+    val jelly = rememberJelly()
     Row(
-        Modifier.padding(horizontal = 12.dp).fillMaxWidth().liquidGlass(26.dp).pressable(RoundedCornerShape(26.dp), onClick = open)
+        Modifier.padding(horizontal = 12.dp).fillMaxWidth().gives(jelly).liquidGlass(26.dp, jelly = jelly).pressable(RoundedCornerShape(26.dp), onClick = open)
             .height(44.dp).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

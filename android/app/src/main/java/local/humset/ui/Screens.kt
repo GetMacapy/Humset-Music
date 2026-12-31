@@ -1,5 +1,6 @@
 package local.humset.ui
 
+import androidx.compose.foundation.layout.ColumnScope
 import local.humset.Pack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -100,11 +101,11 @@ fun PageScreen(
     val p = page
     when {
         p != null -> PageContent(id, p, header, barTitle(p))
-        error != null -> Box(Modifier.fillMaxSize().padding(bottom = LocalDock.current), contentAlignment = Alignment.Center) {
+        error != null -> Box(Modifier.fillMaxSize().sides().padding(bottom = LocalDock.current), contentAlignment = Alignment.Center) {
             TopBar(null, false)
             ErrorState(error!!) { error = null; attempt++ }
         }
-        else -> Column(Modifier.statusBarsPadding().padding(top = 56.dp)) {
+        else -> Column(Modifier.sides().statusBarsPadding().padding(top = 56.dp)) {
             TopBar(null, false)
             if (id is PageId.Category || id is PageId.LibraryAlbums || id is PageId.LibraryPlaylists) GhostShelves() else GhostRows(modifier = Modifier.padding(top = 24.dp))
         }
@@ -212,11 +213,11 @@ fun PlayRow(tracks: List<Track>, pack: Pack? = null) {
 fun CollectionHeader(p: Page, list: LazyListState) {
     // Read while drawing: scrolling must not recompose the header.
     val offset = { if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 1000f }
-    val side = (LocalWindow.current.width * 0.62f).coerceIn(160.dp, 280.dp)
-    Box {
-        CoverWash(p.thumbnail, Modifier.fillMaxWidth().height(side + 250.dp))
-        Column(Modifier.statusBarsPadding().padding(top = 62.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val shape = RoundedCornerShape(corner(14.dp))
+    val low = short
+    val side = if (low) (LocalWindow.current.height * 0.46f).coerceIn(130.dp, 200.dp) else (LocalWindow.current.width * 0.62f).coerceIn(160.dp, 280.dp)
+    Box(Modifier.toEdges()) {
+        CoverWash(p.thumbnail, Modifier.fillMaxWidth().height(side + if (low) 130.dp else 250.dp))
+        val cover: @Composable () -> Unit = {
             Artwork(
                 p.thumbnail, side, 14.dp,
                 modifier = Modifier
@@ -225,24 +226,43 @@ fun CollectionHeader(p: Page, list: LazyListState) {
                         scaleX = 1f - k * 0.25f; scaleY = 1f - k * 0.25f; alpha = 1f - k
                         translationY = offset() * 0.35f
                     }
-                    .shadow(24.dp, shape),
+                    .shadow(24.dp, RoundedCornerShape(corner(14.dp))),
             )
-            Spacer(Modifier.height(20.dp))
-            Column(Modifier.fillMaxWidth().padding(horizontal = INSET.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(p.title, style = display(if (p.title.length > 30) 19 else 22), maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                if (p.subtitle.isNotEmpty()) Text(p.subtitle, style = sans(15, FontWeight.Normal, Ink2).copy(lineBreak = LineBreak.Heading), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                p.description?.takeIf { it.isNotBlank() }?.let {
-                    var open by remember { mutableStateOf(false) }
-                    Text(
-                        it, style = sans(13, FontWeight.Normal, Ink3), maxLines = if (open) 40 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                        modifier = Modifier.clickable(onClickLabel = if (open) "Show less" else "Show more") { open = !open },
-                    )
-                }
-                if (p.offline) Text("Offline. This is your saved copy.", style = sans(13, FontWeight.Medium, Warn))
-                Spacer(Modifier.height(8.dp))
-                if (p.tracks.isNotEmpty()) PlayRow(p.tracks, remember(p) { packOf(p.id, p.title, p.subtitle, p.thumbnail, p.tracks) })
-                Spacer(Modifier.height(10.dp))
+        }
+        CoverHeader(low, cover) { align ->
+            Text(p.title, style = display(if (p.title.length > 30) 19 else 22), maxLines = if (low) 2 else 3, overflow = TextOverflow.Ellipsis, textAlign = align)
+            if (p.subtitle.isNotEmpty()) Text(p.subtitle, style = sans(15, FontWeight.Normal, Ink2).copy(lineBreak = LineBreak.Heading), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
+            p.description?.takeIf { it.isNotBlank() }?.let {
+                var open by remember { mutableStateOf(false) }
+                Text(
+                    it, style = sans(13, FontWeight.Normal, Ink3), maxLines = if (open) 40 else if (low) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = align,
+                    modifier = Modifier.clickable(onClickLabel = if (open) "Show less" else "Show more") { open = !open },
+                )
             }
+            if (p.offline) Text("Offline. This is your saved copy.", style = sans(13, FontWeight.Medium, Warn))
+            Spacer(Modifier.height(8.dp))
+            if (p.tracks.isNotEmpty()) PlayRow(p.tracks, remember(p) { packOf(p.id, p.title, p.subtitle, p.thumbnail, p.tracks) })
+            if (!low) Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+/** The top of an album or playlist: the cover over its words, or beside them when the screen is [low]. */
+@Composable
+fun CoverHeader(low: Boolean, cover: @Composable () -> Unit, words: @Composable ColumnScope.(TextAlign) -> Unit) {
+    if (low) {
+        Row(
+            Modifier.sides().fillMaxWidth().statusBarsPadding().padding(top = 58.dp, start = INSET.dp, end = INSET.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            cover()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) { words(TextAlign.Start) }
+        }
+    } else {
+        Column(Modifier.sides().fillMaxWidth().statusBarsPadding().padding(top = 62.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            cover()
+            Spacer(Modifier.height(20.dp))
+            Column(Modifier.fillMaxWidth().padding(horizontal = INSET.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) { words(TextAlign.Center) }
         }
     }
 }
@@ -252,7 +272,7 @@ fun CollectionHeader(p: Page, list: LazyListState) {
 fun ArtistHeader(p: Page, list: LazyListState) {
     val offset = { if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 1200f }
     val ground = Room
-    Box(Modifier.fillMaxWidth().height((LocalWindow.current.height * 0.48f).coerceIn(300.dp, 440.dp))) {
+    Box(Modifier.toEdges().fillMaxWidth().height(if (short) LocalWindow.current.height * 0.66f else (LocalWindow.current.height * 0.48f).coerceIn(300.dp, 440.dp))) {
         AsyncImage(
             model = sized(p.thumbnail, 1000), contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -266,7 +286,7 @@ fun ArtistHeader(p: Page, list: LazyListState) {
                 Brush.verticalGradient(0f to ground.copy(alpha = 0.3f), 0.3f to Color.Transparent, 0.68f to ground.copy(alpha = 0.72f), 1f to ground),
             ),
         )
-        Column(Modifier.align(Alignment.BottomStart).padding(INSET.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).sides().padding(INSET.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(p.title, style = display(if (p.title.length > 14) 27 else 34), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (p.subtitle.isNotEmpty()) Text(p.subtitle, style = sans(14, FontWeight.Medium, Ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (p.tracks.isNotEmpty()) PlayRow(p.tracks)
@@ -278,14 +298,14 @@ fun ArtistHeader(p: Page, list: LazyListState) {
 @Composable
 fun CategoryHeader(title: String, color: Color?) {
     val c = color ?: LocalTint.current.accent
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(c.copy(alpha = 0.34f), Color.Transparent)))) {
-        TitleHeader(title)
+    Box(Modifier.toEdges().fillMaxWidth().background(Brush.verticalGradient(listOf(c.copy(alpha = 0.34f), Color.Transparent)))) {
+        Box(Modifier.sides()) { TitleHeader(title) }
     }
 }
 
 @Composable
 fun TitleHeader(title: String, detail: String? = null) {
-    Column(Modifier.statusBarsPadding().padding(top = 68.dp, start = INSET.dp, end = INSET.dp, bottom = 12.dp)) {
+    Column(Modifier.statusBarsPadding().padding(top = if (short) 58.dp else 68.dp, start = INSET.dp, end = INSET.dp, bottom = if (short) 6.dp else 12.dp)) {
         Text(title, style = display(31))
         if (!detail.isNullOrEmpty()) Text(detail, style = sans(14, FontWeight.Normal, Ink2), modifier = Modifier.padding(top = 4.dp))
     }

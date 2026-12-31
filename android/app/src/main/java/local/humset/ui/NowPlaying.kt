@@ -1,8 +1,15 @@
 package local.humset.ui
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -49,7 +56,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -161,6 +167,17 @@ fun NowPlayingScreen() {
     }
 }
 
+/** Swipe down, tap here or go back: all three close the player. */
+@Composable
+private fun Handle(modifier: Modifier) {
+    val nav = LocalNav.current
+    Box(
+        modifier.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close", role = Role.Button) { nav.nowPlaying = false }
+            .semantics { contentDescription = "Close player" },
+        contentAlignment = Alignment.Center,
+    ) { Box(Modifier.size(38.dp, 5.dp).background(veil(0.34f), CircleShape)) }
+}
+
 private enum class Open { QUEUE, MORE, SLEEP, SOUND, DEVICES }
 
 @Composable
@@ -210,7 +227,9 @@ private fun Stage(track: Track) {
                 }
             },
     ) {
+        // On its side the phone shows the cover and the controls next to each other, each with the full height.
         val wide = maxWidth > maxHeight && maxWidth > 560.dp
+        val low = wide && maxHeight < 480.dp
         val small = maxHeight < 700.dp || maxWidth < 350.dp
         val column = minOf(maxWidth, 560.dp)
         val full = prefs.cover == CoverStyle.FULL && !wide
@@ -224,16 +243,11 @@ private fun Stage(track: Track) {
         }
 
         CompositionLocalProvider(LocalBackdrop provides glass, LocalScene provides glass) {
-        Column(Modifier.fillMaxSize().systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // Swipe down, tap here or go back: all three close the player.
-            Box(
-                Modifier.size(160.dp, 44.dp).clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close", role = Role.Button) { nav.nowPlaying = false }
-                    .semantics { contentDescription = "Close player" },
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(38.dp, 5.dp).background(veil(0.34f), CircleShape)) }
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!low) Handle(Modifier.size(160.dp, 44.dp))
             val stage: @Composable (Modifier) -> Unit = { m ->
                 AnimatedContent(lyrics, m, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(180)) }, label = "stage") { l ->
-                    if (l) LyricsPanel(track.id) else if (full) Spacer(Modifier.fillMaxSize()) else CoverPager(ps, Modifier.fillMaxSize())
+                    if (l) Box(Modifier.padding(top = if (low) 24.dp else 0.dp)) { LyricsPanel(track.id) } else if (full) Spacer(Modifier.fillMaxSize()) else CoverPager(ps, Modifier.fillMaxSize(), fade = wide)
                 }
             }
             val controls: @Composable (Modifier) -> Unit = { m ->
@@ -253,17 +267,17 @@ private fun Stage(track: Track) {
                     Scrubber(ps, track.id)
                     Spacer(Modifier.height(if (small) 4.dp else 10.dp))
                     Transport(ps, small)
-                    if (prefs.volumeBar && !small) { Spacer(Modifier.height(14.dp)); VolumeLine() }
+                    if (prefs.volumeBar && (!small || low && this@BoxWithConstraints.maxHeight >= 370.dp)) { Spacer(Modifier.height(if (small) 2.dp else 14.dp)); VolumeLine() }
                     Spacer(Modifier.height(if (small) 10.dp else 16.dp))
                     BottomActions(lyrics) { if (it == null) lyrics = !lyrics else open = it }
                     Spacer(Modifier.height(10.dp))
                 }
             }
             if (wide) {
-                Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).fillMaxWidth().padding(start = 12.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     stage(Modifier.weight(1f).fillMaxHeight())
-                    Spacer(Modifier.width(24.dp))
-                    controls(Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { controls(Modifier.widthIn(max = 520.dp)) }
                 }
             } else {
                 stage(Modifier.weight(1f).fillMaxWidth())
@@ -271,6 +285,8 @@ private fun Stage(track: Track) {
                 controls(Modifier.width(column).padding(horizontal = if (small) 20.dp else 26.dp))
             }
         }
+        // There is no height to spare for a row of its own.
+        if (low) Box(Modifier.fillMaxWidth(0.5f).statusBarsPadding(), contentAlignment = Alignment.TopCenter) { Handle(Modifier.size(120.dp, 24.dp)) }
         }
     }
     CompositionLocalProvider(LocalScene provides glass) { when (open) {
@@ -287,9 +303,9 @@ private fun Stage(track: Track) {
 
 // ----- the cover -----
 
-/** Covers you can swipe to change song. Double-tap a side to jump in the song, or the middle to like it. */
+/** Covers you can swipe to change song; with [fade] the ones beside it melt away at the edges. Double-tap a side to jump in the song, or the middle to like it. */
 @Composable
-private fun CoverPager(ps: PlayerState, modifier: Modifier) {
+private fun CoverPager(ps: PlayerState, modifier: Modifier, fade: Boolean = false) {
     val app = App.instance
     val player = app.player
     val style = LocalPrefs.current.cover
@@ -345,7 +361,7 @@ private fun CoverPager(ps: PlayerState, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         val full = style == CoverStyle.FULL && maxHeight > maxWidth * 0.8f
-        val side = if (full) maxWidth else minOf(maxWidth - 52.dp, maxHeight - 16.dp).coerceAtLeast(80.dp)
+        val side = if (full) maxWidth else minOf(maxWidth - 52.dp, maxHeight - if (fade) 40.dp else 16.dp).coerceAtLeast(80.dp)
         HorizontalPager(
             pager,
             Modifier.fillMaxSize().then(
@@ -354,6 +370,11 @@ private fun CoverPager(ps: PlayerState, modifier: Modifier) {
                     Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
                         drawContent()
                         drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.2f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    }
+                } else if (fade) {
+                    Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                        drawContent()
+                        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.07f to Color.Black, 0.93f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                     }
                 } else Modifier,
             ),
@@ -696,9 +717,14 @@ private fun SleepOption(label: String, modifier: Modifier, onClick: () -> Unit) 
 
 // ----- mini player -----
 
-/** The bar above the tabs, or between the two buttons they fold into. Tap or swipe up to open; swipe sideways to change song. */
+/**
+ * The bar above the tabs, or between the two buttons they fold into. Tap or swipe up to open; swipe
+ * sideways to change song. Without [glass] it lies on glass that is already there, which can follow [dx].
+ */
 @Composable
-fun MiniPlayer(folded: Boolean, modifier: Modifier = Modifier, open: () -> Unit) {
+fun MiniPlayer(
+    folded: Boolean, modifier: Modifier = Modifier, glass: Boolean = true, dx: Animatable<Float, AnimationVector1D> = remember { Animatable(0f) }, open: () -> Unit,
+) {
     val player = App.instance.player
     val ps by LocalPlayer.current
     val e = ps.current ?: return
@@ -706,7 +732,7 @@ fun MiniPlayer(folded: Boolean, modifier: Modifier = Modifier, open: () -> Unit)
     val palette = LocalPalette.current
     val feel = rememberFeel()
     val scope = rememberCoroutineScope()
-    val dx = remember { Animatable(0f) }
+    val jelly = if (glass) rememberJelly() else null
     val expand = LocalExpand.current
     val roundPx = with(LocalDensity.current) { 29.dp.toPx() }
     val far = with(LocalDensity.current) { 80.dp.toPx() }
@@ -720,13 +746,13 @@ fun MiniPlayer(folded: Boolean, modifier: Modifier = Modifier, open: () -> Unit)
     val from = remember(e.uid, touched) { if (touched) null else App.instance.client.core.handoff()?.device?.takeIf { it != App.instance.device } }
     val art by animateDpAsState(if (folded) 34.dp else 40.dp, label = "art")
     Box(
-        modifier
+        modifier.gives(jelly)
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         val at = dx.value
                         if (at < -far) { feel.tick(); player.next() } else if (at > far) { feel.tick(); player.previous() }
-                        scope.launch { dx.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) }
+                        scope.launch { dx.animateTo(0f, spring(0.5f, 320f)) }
                     },
                     onDragCancel = { scope.launch { dx.animateTo(0f) } },
                 ) { _, a -> scope.launch { dx.snapTo(dx.value + a) } }
@@ -740,9 +766,9 @@ fun MiniPlayer(folded: Boolean, modifier: Modifier = Modifier, open: () -> Unit)
                     onDragCancel = { expand.settle(false) },
                 ) { c, a -> speed.addPosition(c.uptimeMillis, c.position); expand.drag(a) }
             }
-            .onGloballyPositioned { if (expand.e == 0f) { expand.bar = it.boundsInRoot(); expand.barRound = roundPx } }
+            .onGloballyPositioned { expand.barAt(it, roundPx) }
             .graphicsLayer { alpha = 1f - (expand.e / 0.16f).coerceIn(0f, 1f) }
-            .liquidGlass(round).clip(RoundedCornerShape(round))
+            .then(if (glass) Modifier.liquidGlass(round, jelly = jelly) else Modifier).clip(RoundedCornerShape(round))
             .clickable(onClickLabel = "Open player", onClick = open)
             .drawWithContent {
                 drawContent()
@@ -763,7 +789,7 @@ fun MiniPlayer(folded: Boolean, modifier: Modifier = Modifier, open: () -> Unit)
         ) {
             Artwork(
                 e.track.thumbnail, art, 9.dp, decode = 180.dp,
-                modifier = Modifier.onGloballyPositioned { if (expand.e == 0f) expand.barArt = it.boundsInRoot() },
+                modifier = Modifier.onGloballyPositioned { expand.artAt(it) },
             )
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {

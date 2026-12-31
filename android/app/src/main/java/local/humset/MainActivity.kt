@@ -1,5 +1,10 @@
 package local.humset
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.layout.union
+import local.humset.ui.LocalSides
+import local.humset.ui.Sides
+import local.humset.ui.GlassBar
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import local.humset.Refresh
@@ -129,7 +134,6 @@ import local.humset.ui.LocalPrefs
 import local.humset.ui.LocalScene
 import local.humset.ui.foldState
 import local.humset.ui.rememberFold
-import local.humset.ui.GlassRail
 import local.humset.ui.HomeScreen
 import local.humset.ui.Ink2
 import local.humset.ui.LibraryScreen
@@ -254,6 +258,11 @@ private fun ComponentActivity.Root() {
     // Wide screens get their tabs down the side and keep the height for music.
     val wide = window.width >= 600.dp
     val barBelow = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().coerceAtLeast(10.dp)
+    // On its side a phone has its camera, and with buttons its navigation bar, left or right of the page.
+    val cut = WindowInsets.displayCutout.union(WindowInsets.navigationBars).asPaddingValues().let {
+        Sides(it.calculateLeftPadding(LayoutDirection.Ltr), it.calculateRightPadding(LayoutDirection.Ltr))
+    }
+    val sides = if (wide) Sides(cut.start.coerceAtLeast(12.dp) + 88.dp, cut.end) else cut
     val mac by app.link.mac.collectAsState()
     val onMac = mac?.active == true
     val dock = barBelow + (if (wide) 0.dp else 60.dp) + (if (playing) 66.dp else 0.dp) + if (onMac) 52.dp else 0.dp
@@ -295,7 +304,6 @@ private fun ComponentActivity.Root() {
         CompositionLocalProvider(LocalExpand provides expand) {
             Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { expand.screen = it.toSize() }) {
                 val glass = rememberBackdrop()
-                val side = if (wide) WindowInsets.displayCutout.asPaddingValues().calculateLeftPadding(LayoutDirection.Ltr) + 100.dp else 0.dp
                 // The app under the player. As the player comes up it sinks back and dims, the way
                 // a page does under a sheet; once the player fills the screen it isn't drawn at all.
                 Box(
@@ -311,9 +319,9 @@ private fun ComponentActivity.Root() {
                     },
                 ) {
                     // Everything the glass can see. The glass itself is drawn after it, outside.
-                    Box(Modifier.fillMaxSize().capture(glass)) {
+                    Box(Modifier.fillMaxSize().onGloballyPositioned { expand.ground = it }.capture(glass)) {
                         AmbientBackdrop(thumb, tint)
-                        Box(Modifier.padding(start = side).nestedScroll(folding)) { CompositionLocalProvider(LocalScene provides glass) { Pages(nav, nav.top, nav.below.takeIf { !inSettings && !(nav.nowPlaying && playing) }, kept) } }
+                        Box(Modifier.nestedScroll(folding)) { CompositionLocalProvider(LocalScene provides glass, LocalSides provides sides) { Pages(nav, nav.top, nav.below.takeIf { !inSettings && !(nav.nowPlaying && playing) }, kept) } }
                         // Takes the edge off whatever runs under the glass.
                         Box(
                             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(dock + 24.dp).graphicsLayer { translationY = fold.value * 60.dp.toPx() }
@@ -321,11 +329,11 @@ private fun ComponentActivity.Root() {
                         )
                     }
                     CompositionLocalProvider(LocalBackdrop provides glass, LocalScene provides glass) {
-                        TopChrome(nav, nav.top, nav.deep, false, side)
-                        Box(Modifier.fillMaxSize().padding(start = side)) {
+                        TopChrome(nav, nav.top, nav.deep, false, sides)
+                        Box(Modifier.fillMaxSize().padding(start = sides.start, end = sides.end)) {
                             Dock(nav, wide, playing, barBelow, folded, fold) { folding.on = false }
                         }
-                        if (wide) GlassRail(TABS, nav.tab.ordinal, Modifier.align(Alignment.CenterStart).padding(start = side - 88.dp)) { nav.select(StartTab.entries[it]) }
+                        if (wide) GlassBar(TABS, nav.tab.ordinal, Modifier.align(Alignment.CenterStart).padding(start = sides.start - 88.dp), upright = true) { nav.select(StartTab.entries[it]) }
                     }
                     Box(Modifier.matchParentSize().drawBehind { expand.e.let { if (it > 0f) drawRect(Color.Black, alpha = 0.5f * it) } })
                 }
@@ -334,11 +342,13 @@ private fun ComponentActivity.Root() {
                     inSettings,
                     enter = rise, exit = fall,
                 ) {
-                    SettingsLayer(nav, kept, thumb, barBelow, if (wide) WindowInsets.displayCutout.asPaddingValues().calculateLeftPadding(LayoutDirection.Ltr) else 0.dp)
+                    // Rows of settings are hard to follow across a whole wide screen, so they keep to the middle.
+                    val spare = ((window.width - 680.dp) / 2).coerceAtLeast(0.dp)
+                    SettingsLayer(nav, kept, barBelow, Sides(maxOf(cut.start, spare), maxOf(cut.end, spare)), cut)
                 }
                 val up = inSettings || nav.nowPlaying && playing
                 CompositionLocalProvider(LocalBackdrop provides if (up) null else glass) {
-                    NoticeBar(Modifier.align(if (up) Alignment.TopCenter else Alignment.BottomCenter).then(if (up) Modifier.statusBarsPadding().padding(top = 56.dp) else Modifier.padding(start = side, bottom = dock).graphicsLayer { translationY = fold.value * FOLD_DROP.toPx() }))
+                    NoticeBar(Modifier.align(if (up) Alignment.TopCenter else Alignment.BottomCenter).then(if (up) Modifier.statusBarsPadding().padding(top = 56.dp) else Modifier.padding(start = sides.start, end = sides.end, bottom = dock).graphicsLayer { translationY = fold.value * FOLD_DROP.toPx() }))
                 }
             }
         }
@@ -403,7 +413,7 @@ private fun FlyingCover(url: String) {
 
 /** Settings, a place of its own over the whole app: no tabs, and closing it changes nothing below. */
 @Composable
-private fun SettingsLayer(nav: Nav, kept: SaveableStateHolder, thumb: String?, below: Dp, side: Dp) {
+private fun SettingsLayer(nav: Nav, kept: SaveableStateHolder, below: Dp, sides: Sides, cut: Sides) {
     // The page in view last stays while the layer slides away.
     val held = remember { arrayOf(nav.settings.last()) }
     nav.settings.lastOrNull()?.let { held[0] = it }
@@ -412,12 +422,12 @@ private fun SettingsLayer(nav: Nav, kept: SaveableStateHolder, thumb: String?, b
     Box(Modifier.fillMaxSize().background(LocalPalette.current.ground).pointerInput(Unit) { detectTapGestures { } }) {
         Box(Modifier.fillMaxSize().capture(glass)) {
             SettingsLight()
-            CompositionLocalProvider(LocalScene provides glass, LocalDock provides below) {
-                Box(Modifier.padding(start = side)) { Pages(nav, entry, nav.settings.getOrNull(nav.settings.size - 2), kept) }
+            CompositionLocalProvider(LocalScene provides glass, LocalDock provides below, LocalSides provides sides) {
+                Pages(nav, entry, nav.settings.getOrNull(nav.settings.size - 2), kept)
             }
         }
         CompositionLocalProvider(LocalBackdrop provides glass, LocalScene provides glass) {
-            TopChrome(nav, entry, true, nav.settings.size < 2, side)
+            TopChrome(nav, entry, true, nav.settings.size < 2, cut)
         }
     }
 }
@@ -452,7 +462,7 @@ private val TABS = listOf(
 
 /** Back (or Close, on the first page of Settings), the title once you've scrolled past it, and the page's own button, floating over the page. */
 @Composable
-private fun TopChrome(nav: Nav, entry: Entry, deep: Boolean, closes: Boolean, side: Dp) {
+private fun TopChrome(nav: Nav, entry: Entry, deep: Boolean, closes: Boolean, sides: Sides) {
     val bar = nav.bars[entry.id]
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val shown = deep && bar?.shown == true
@@ -460,7 +470,7 @@ private fun TopChrome(nav: Nav, entry: Entry, deep: Boolean, closes: Boolean, si
         Box(Modifier.fillMaxWidth().height(status + if (shown) 76.dp else 14.dp).softEdge())
     }
     AnimatedVisibility(deep, enter = fadeIn(tween(220)), exit = fadeOut(tween(160))) {
-    Row(Modifier.padding(top = status, start = side).fillMaxWidth().height(60.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = status, start = sides.start, end = sides.end).fillMaxWidth().height(60.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (closes) RoundButton(Icons.Rounded.Close, "Close Settings") { nav.back() }
         else RoundButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Back") { nav.back() }
         val a by animateFloatAsState(if (shown) 1f else 0f, label = "title")

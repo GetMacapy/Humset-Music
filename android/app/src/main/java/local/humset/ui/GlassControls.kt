@@ -78,17 +78,18 @@ val LocalSurface = staticCompositionLocalOf { Color.Unspecified }
 fun surface(): Color = LocalSurface.current.takeOrElse { LocalPalette.current.ground }
 
 /** Quick to swell under a finger, softer on the way back. */
-private val Swell = spring(0.56f, 560f, 0.001f)
-private val Settle = spring(0.82f, 320f, 0.001f)
+private val Swell = spring(0.46f, 520f, 0.001f)
+private val Settle = spring(0.6f, 280f, 0.001f)
 
 /**
  * The handle of a slider, switch or picker. Idle it is a solid pill; held, it swells into clear
  * glass that magnifies what lies under it and catches light on its rim, like Apple's controls.
  */
 class Knob {
-    private val lens = if (Build.VERSION.SDK_INT >= 33) ClearLens() else null
+    private val lens = if (Build.VERSION.SDK_INT >= 33) Lens() else null
+    private val drops = Drops()
 
-    fun draw(scope: DrawScope, layer: GraphicsLayer, r: Rect, clear: Float, rest: Color, dark: Boolean, under: DrawScope.() -> Unit): Unit = with(scope) {
+    fun draw(scope: DrawScope, layer: GraphicsLayer, r: Rect, clear: Float, rest: Color, dark: Boolean, lean: Float = 0f, under: DrawScope.() -> Unit): Unit = with(scope) {
         val c = clear.coerceIn(0f, 1f)
         val round = CornerRadius(r.height / 2)
         // A soft shadow that thins out as the handle turns to glass.
@@ -106,18 +107,28 @@ class Knob {
             if (lens == null && c > 0f) drawRoundRect(Color.White.copy(alpha = 0.6f * c), r.topLeft, r.size, round, style = Stroke(1.2.dp.toPx()))
             return@with
         }
-        val bevel = minOf(r.height * 0.5f, 18.dp.toPx())
-        layer.renderEffect = lens.effect(
-            r.width, r.height, bevel, bevel * 0.62f * c, 1.dp.toPx(), (if (dark) 1.3f else 2f) * (0.35f + 0.65f * c), 1f + 0.12f * c,
-            rest.copy(alpha = rest.alpha * (1f - c) + 0.05f * c),
-        )
-        layer.record(IntSize(ceil(r.width).toInt().coerceAtLeast(1), ceil(r.height).toInt().coerceAtLeast(1))) {
-            translate(-r.left, -r.top) {
+        // Room around it, for the end that swells and for its shadow.
+        val room = 12.dp.toPx()
+        drops.clear()
+        drops.add(room, room, r.width, r.height, r.height / 2)
+        lens.px = 1.dp.toPx()
+        lens.bevel = minOf(r.height * 0.5f, 18.dp.toPx())
+        lens.depth = lens.bevel * 0.72f * c
+        lens.shine = (if (dark) 1.35f else 2f) * (0.35f + 0.65f * c)
+        lens.vivid = 1f + 0.12f * c
+        lens.tint = rest.copy(alpha = rest.alpha * (1f - c) + 0.05f * c)
+        lens.taper = Offset(lean * 0.14f * c, 0f)
+        lens.shade = 0.24f * c
+        lens.shadeReach = 10.dp.toPx()
+        lens.shadeFall = 3.dp.toPx()
+        layer.renderEffect = lens.effect(drops, 0f, null)
+        layer.record(IntSize(ceil(r.width + 2 * room).toInt().coerceAtLeast(1), ceil(r.height + 2 * room).toInt().coerceAtLeast(1))) {
+            translate(room - r.left, room - r.top) {
                 val z = 1f + 0.3f * c
                 scale(z, z, r.center) { under() }
             }
         }
-        translate(r.left, r.top) { drawLayer(layer) }
+        translate(r.left - room, r.top - room) { drawLayer(layer) }
     }
 }
 
@@ -137,6 +148,7 @@ fun Toggle(on: Boolean, pressed: Boolean = false) {
     val held by animateFloatAsState(if (swollen) 1f else 0f, if (swollen) Swell else Settle, label = "held")
     val knob = remember { Knob() }
     val layer = rememberGraphicsLayer()
+    val sway = rememberSway(6f) { k }
     Canvas(Modifier.size(66.dp, 36.dp)) {
         val tw = 62.dp.toPx()
         val th = 28.dp.toPx()
@@ -144,11 +156,11 @@ fun Toggle(on: Boolean, pressed: Boolean = false) {
         val fill = lerp(off, tint.accent, k)
         val paint: DrawScope.() -> Unit = { drawRoundRect(fill, track.topLeft, track.size, CornerRadius(th / 2)) }
         paint()
-        val kw = (38.dp + 14.dp * held).toPx()
-        val kh = (24.dp + 12.dp * held).toPx()
+        val kw = (38.dp + 14.dp * held).toPx() * (1 + 0.16f * sway.stretch)
+        val kh = (24.dp + 12.dp * held).toPx() * (1 - 0.14f * sway.stretch)
         val inset = 2.dp.toPx()
         val cx = track.left + inset + kw / 2 + (track.width - 2 * inset - kw) * k
-        knob.draw(this, layer, Rect(Offset(cx - kw / 2, size.height / 2 - kh / 2), Size(kw, kh)), held, Color.White, dark) {
+        knob.draw(this, layer, Rect(Offset(cx - kw / 2, size.height / 2 - kh / 2), Size(kw, kh)), held, Color.White, dark, sway.lean) {
             paint()
         }
     }
@@ -169,11 +181,12 @@ fun <T> Segments(options: List<Pair<T, String>>, now: T, pick: (T) -> Unit) {
     val held = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
-    LaunchedEffect(at) { if (!dragging && at >= 0) pos.animateTo(at.toFloat(), spring(0.74f, 400f)) }
+    LaunchedEffect(at) { if (!dragging && at >= 0) pos.animateTo(at.toFloat(), spring(0.62f, 360f)) }
     val labels = rememberGraphicsLayer()
     val layer = rememberGraphicsLayer()
     val knob = remember { Knob() }
     val hole = remember { Path() }
+    val sway = rememberSway(8f) { pos.value }
     val track = veil(0.085f)
     val rest = if (dark) lerp(ground, Color.White, 0.22f) else Color.White
     val choose by rememberUpdatedState(pick)
@@ -183,8 +196,8 @@ fun <T> Segments(options: List<Pair<T, String>>, now: T, pick: (T) -> Unit) {
         val pad = 3.dp.toPx()
         val each = (size.width - 2 * pad) / n
         val h = held.value
-        val w = each + 12.dp.toPx() * h
-        val hh = size.height - 2 * pad + 14.dp.toPx() * h
+        val w = (each + 12.dp.toPx() * h) * (1 + 0.16f * sway.stretch)
+        val hh = (size.height - 2 * pad + 14.dp.toPx() * h) * (1 - 0.13f * sway.stretch)
         val cx = pad + each * (pos.value + 0.5f)
         return Rect(Offset(cx - w / 2, (size.height - hh) / 2), Size(w, hh))
     }
@@ -205,7 +218,7 @@ fun <T> Segments(options: List<Pair<T, String>>, now: T, pick: (T) -> Unit) {
                         dragging = false
                         feel.tick()
                         all.getOrNull(i)?.let { choose(it.first) }
-                        scope.launch { pos.animateTo(i.toFloat(), spring(0.7f, 430f)) }
+                        scope.launch { pos.animateTo(i.toFloat(), spring(0.6f, 360f)) }
                         scope.launch {
                             if (swing) held.animateTo(1f, Swell)
                             delay(90)
@@ -233,7 +246,7 @@ fun <T> Segments(options: List<Pair<T, String>>, now: T, pick: (T) -> Unit) {
             .drawBehind {
                 drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
                 if (at < 0) return@drawBehind
-                knob.draw(this, layer, lens(), held.value, rest, dark) {
+                knob.draw(this, layer, lens(), held.value, rest, dark, sway.lean) {
                     drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
                     drawLayer(labels)
                 }
@@ -287,6 +300,7 @@ fun ThinSlider(
     val knob = remember { Knob() }
     val layer = rememberGraphicsLayer()
     val span = range.endInclusive - range.start
+    val sway = rememberSway(1.6f) { (value - range.start) / span }
     val restPx = with(LocalDensity.current) { 36.dp.toPx() }
     fun at(x: Float, w: Float): Float {
         val rest = restPx
@@ -331,14 +345,14 @@ fun ThinSlider(
         val t = 6.dp.toPx()
         val mid = size.height / 2
         val rest = 36.dp.toPx()
-        val kw = (36.dp + 20.dp * h).toPx()
-        val kh = (22.dp + 14.dp * h).toPx()
+        val kw = (36.dp + 20.dp * h).toPx() * (1 + 0.22f * sway.stretch)
+        val kh = (22.dp + 14.dp * h).toPx() * (1 - 0.16f * sway.stretch)
         val cx = rest / 2 + (size.width - rest) * ((value - range.start) / span).coerceIn(0f, 1f)
         val line: DrawScope.() -> Unit = {
             drawRoundRect(track, Offset(0f, mid - t / 2), Size(size.width, t), CornerRadius(t / 2))
             drawRoundRect(tint.accent, Offset(0f, mid - t / 2), Size(cx, t), CornerRadius(t / 2))
         }
         line()
-        knob.draw(this, layer, Rect(Offset(cx - kw / 2, mid - kh / 2), Size(kw, kh)), h, Color.White, dark) { line() }
+        knob.draw(this, layer, Rect(Offset(cx - kw / 2, mid - kh / 2), Size(kw, kh)), h, Color.White, dark, sway.lean) { line() }
     }
 }

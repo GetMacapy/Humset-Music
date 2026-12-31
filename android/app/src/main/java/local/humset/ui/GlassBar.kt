@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -68,16 +71,34 @@ import kotlinx.coroutines.launch
 import local.humset.GlassStyle
 
 private val PAD = 4.dp
-private val FOLLOW = spring<Float>(0.82f, 900f)
-private val SETTLE = spring<Float>(0.68f, 420f)
+private val FOLLOW = spring<Float>(0.78f, 820f)
+private val SETTLE = spring<Float>(0.6f, 360f)
+
+/** The parts of a [GlassBar]'s movement that its glass has to follow when someone else draws that glass. */
+@Stable
+class BarPose {
+    val lift = Animatable(0f)
+    val pull = Animatable(0f)
+}
+
+/** Glass drawn by a parent for several parts at once: [layer] is a picture of it, [origin] where it starts. */
+@Stable
+class Pool(val layer: GraphicsLayer) {
+    var origin by mutableStateOf(Offset.Zero)
+}
 
 /**
  * A floating strip of glass with a few labelled icons and a lens over the one that's on.
  * Touch it and the lens lifts out of the strip, magnifies what it passes over and follows the
- * finger; let go and it springs onto the nearest icon, which is then picked.
+ * finger, longer the faster it goes; let go and it swings onto the nearest icon, which is then
+ * picked. [upright] stands the strip on its end, for wide screens. With a [pool] the strip has no
+ * glass of its own and lies on the one it is given.
  */
 @Composable
-fun GlassBar(items: List<BarItem>, on: Int, modifier: Modifier = Modifier, tabs: Boolean = true, pick: (Int) -> Unit) {
+fun GlassBar(
+    items: List<BarItem>, on: Int, modifier: Modifier = Modifier, tabs: Boolean = true, upright: Boolean = false,
+    pose: BarPose = remember { BarPose() }, pool: Pool? = null, pick: (Int) -> Unit,
+) {
     val feel = rememberFeel()
     val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
@@ -86,8 +107,10 @@ fun GlassBar(items: List<BarItem>, on: Int, modifier: Modifier = Modifier, tabs:
     val count = items.size
 
     val pos = remember { Animatable(on.coerceAtLeast(0).toFloat()) }
-    val lift = remember { Animatable(0f) }
-    val pull = remember { Animatable(0f) }
+    val lift = pose.lift
+    val pull = pose.pull
+    val sway = rememberSway(9f) { pos.value }
+    val jelly = if (pool == null) rememberJelly() else null
     var held by remember { mutableStateOf(false) }
     val seen = animateFloatAsState(if (on >= 0 || held) 1f else 0f, label = "seen")
     LaunchedEffect(on) { if (on >= 0 && !held) scope.launch { pos.animateTo(on.toFloat(), SETTLE) } }
@@ -95,7 +118,7 @@ fun GlassBar(items: List<BarItem>, on: Int, modifier: Modifier = Modifier, tabs:
     val backdrop = LocalBackdrop.current
     val style = LocalPrefs.current.glass
     val accent = LocalTint.current.accent
-    val ink = Ink1.copy(alpha = 0.78f)
+    val ink = Ink1.copy(alpha = 0.8f)
     val veil = veil(0.13f)
     val edge = veil(0.4f)
     val dark = LocalPalette.current.dark
@@ -103,38 +126,44 @@ fun GlassBar(items: List<BarItem>, on: Int, modifier: Modifier = Modifier, tabs:
     val lit = rememberGraphicsLayer()
     var at by remember { mutableStateOf(Offset.Zero) }
 
-    /** The lens right now: bigger when lifted, longer and flatter the faster it moves. */
+    /** The lens right now: bigger when lifted, longer and flatter the faster it moves, and the other way as it stops. */
     fun DrawScope.lens(): Rect {
         val pad = PAD.toPx()
-        val each = (size.width - 2 * pad) / count
+        val long = if (upright) size.height else size.width
+        val across = if (upright) size.width else size.height
+        val each = (long - 2 * pad) / count
         val up = lift.value
-        val rush = if (motion) (abs(pos.velocity) * 0.018f).coerceAtMost(0.16f) else 0f
-        val w = (each + 14.dp.toPx() * up) * (1 + rush)
-        val h = (size.height - 2 * pad + 26.dp.toPx() * up) * (1 - rush * 0.55f)
+        val s = sway.stretch
+        val w = (each + (if (upright) 8.dp else 14.dp).toPx() * up) * (1 + 0.3f * s)
+        val h = (across - 2 * pad + (if (upright) 14.dp else 24.dp).toPx() * up) * (1 - (0.1f + 0.12f * up.coerceIn(0f, 1f)) * s)
         // Past the ends of the strip it may stick out a little, but never off the screen.
         val out = 5.dp.toPx() * up
-        val x = (pad + each * (pos.value + 0.5f)).coerceIn(w / 2 - out, (size.width - w / 2 + out).coerceAtLeast(w / 2 - out))
-        return Rect(Offset(x - w / 2, (size.height - h) / 2), Size(w, h))
+        val x = (pad + each * (pos.value + 0.5f)).coerceIn(w / 2 - out, (long - w / 2 + out).coerceAtLeast(w / 2 - out))
+        return if (upright) Rect(Offset((across - h) / 2, x - w / 2), Size(h, w)) else Rect(Offset(x - w / 2, (across - h) / 2), Size(w, h))
     }
+    fun round(r: Rect) = minOf(r.width, r.height) / 2
 
     Box(
-        modifier.fillMaxWidth().height(60.dp)
-            .pointerInput(count, motion) {
+        modifier.then(if (upright) Modifier.width(76.dp).height(PAD * 2 + 64.dp * count) else Modifier.fillMaxWidth().height(60.dp))
+            .gives(jelly, lean = false)
+            .pointerInput(count, motion, upright) {
                 val pad = PAD.toPx()
                 awaitEachGesture {
                     // Taken before the icons see it; they keep their own clicks for TalkBack and keyboards.
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     down.consume()
-                    val each = (size.width - 2 * pad) / count
+                    val each = ((if (upright) size.height else size.width) - 2 * pad) / count
                     val last = (count - 1).toFloat()
-                    fun aim(x: Float) = (x - pad) / each - 0.5f
-                    var over = aim(down.position.x).roundToInt().coerceIn(0, count - 1)
+                    fun aim(p: Offset) = ((if (upright) p.y else p.x) - pad) / each - 0.5f
+                    /** How far the finger is off the strip, sideways to it. */
+                    fun off(p: Offset) = if (upright) maxOf(-p.x, p.x - size.width) else maxOf(-p.y, p.y - size.height)
+                    var over = aim(down.position).roundToInt().coerceIn(0, count - 1)
                     val hidden = seen.value < 0.05f
                     held = true
                     feel.tick()
-                    val start = aim(down.position.x).coerceIn(0f, last)
+                    val start = aim(down.position).coerceIn(0f, last)
                     scope.launch { if (hidden) pos.snapTo(start) else pos.animateTo(start, FOLLOW) }
-                    if (motion) scope.launch { lift.animateTo(1f, spring(0.62f, 520f)) }
+                    if (motion) scope.launch { lift.animateTo(1f, spring(0.48f, 460f)) }
                     var chosen = false
                     try {
                         while (true) {
@@ -142,8 +171,8 @@ fun GlassBar(items: List<BarItem>, on: Int, modifier: Modifier = Modifier, tabs:
                             change.consume()
                             if (!change.pressed) { chosen = true; break }
                             // Sliding well away from the strip lets go without picking.
-                            if (change.position.y < -96.dp.toPx() || change.position.y > size.height + 96.dp.toPx()) break
-                            val raw = aim(change.position.x)
+                            if (off(change.position) > 96.dp.toPx()) break
+                            val raw = aim(change.position)
                             val to = raw.coerceIn(0f, last)
                             scope.launch { pos.animateTo(to, FOLLOW) }
                             if (motion) {
@@ -156,11 +185,11 @@ fun GlassBar(items: List<BarItem>, on: Int, modifier: Modifier = Modifier, tabs:
                     } finally {
                         held = false
                         val goal = if (chosen) over else current
-                        scope.launch { pull.animateTo(0f, SETTLE) }
+                        scope.launch { pull.animateTo(0f, spring(0.34f, 320f)) }
                         scope.launch {
                             // Even a quick tap shows the lens arriving before it sinks back.
-                            delay(if (chosen) 110 else 0)
-                            if (!held) lift.animateTo(0f, spring(0.72f, 320f))
+                            delay(if (chosen) 130 else 0)
+                            if (!held) lift.animateTo(0f, spring(0.58f, 260f))
                         }
                         scope.launch {
                             if (goal >= 0) pos.animateTo(goal.toFloat(), SETTLE)
@@ -172,54 +201,62 @@ fun GlassBar(items: List<BarItem>, on: Int, modifier: Modifier = Modifier, tabs:
                 }
             }
             .graphicsLayer {
+                val p = pull.value
                 val s = 1 + 0.022f * lift.value
-                scaleX = s + abs(pull.value) * 0.03f
-                scaleY = s - abs(pull.value) * 0.03f
-                translationX = pull.value * 8.dp.toPx()
+                val long = s + abs(p) * 0.035f
+                val across = s - abs(p) * 0.05f
+                scaleX = if (upright) across else long
+                scaleY = if (upright) long else across
+                if (upright) translationY = p * 9.dp.toPx() else translationX = p * 9.dp.toPx()
             }
             .onGloballyPositioned { at = it.positionInRoot() },
     ) {
-        Box(
-            Modifier.fillMaxSize()
-                .drawWithContent { strip.record { this@drawWithContent.drawContent() }; drawLayer(strip) }
-                .liquidGlass(30.dp),
-        )
+        if (pool == null) {
+            Box(
+                Modifier.fillMaxSize()
+                    .drawWithContent { strip.record { this@drawWithContent.drawContent() }; drawLayer(strip) }
+                    .liquidGlass(30.dp, jelly = jelly),
+            )
+        }
         // The icons, except where the lens shows its own copy of them.
         val hole = remember { Path() }
-        Row(
+        val faces: @Composable (Modifier, @Composable (Modifier) -> Unit) -> Unit = { m, all ->
+            if (upright) Column(m) { all(Modifier.weight(1f).fillMaxWidth()) } else Row(m) { all(Modifier.weight(1f).fillMaxHeight()) }
+        }
+        faces(
             Modifier.fillMaxSize().drawWithContent {
                 if (seen.value < 0.99f) return@drawWithContent drawContent()
                 val r = lens()
                 hole.rewind()
-                hole.addRoundRect(RoundRect(r, CornerRadius(r.height / 2)))
+                hole.addRoundRect(RoundRect(r, CornerRadius(round(r))))
                 clipPath(hole, ClipOp.Difference) { this@drawWithContent.drawContent() }
             }.padding(PAD),
-        ) {
+        ) { m ->
             items.forEachIndexed { i, it ->
                 BarFace(
                     it, false, ink,
-                    Modifier.weight(1f).fillMaxHeight()
-                        .clickable(remember { MutableInteractionSource() }, null, role = if (tabs) Role.Tab else Role.Button) { feel.tick(); pick(i) }
+                    m.clickable(remember { MutableInteractionSource() }, null, role = if (tabs) Role.Tab else Role.Button) { feel.tick(); pick(i) }
                         .then(if (tabs) Modifier.semantics { selected = i == on } else Modifier),
                 )
             }
         }
         // The same icons lit up. Only ever seen through the lens.
-        Row(Modifier.fillMaxSize().clearAndSetSemantics {}.drawWithContent { lit.record { this@drawWithContent.drawContent() } }.padding(PAD)) {
-            items.forEach { BarFace(it, true, accent, Modifier.weight(1f).fillMaxHeight()) }
+        faces(Modifier.fillMaxSize().clearAndSetSemantics {}.drawWithContent { lit.record { this@drawWithContent.drawContent() } }.padding(PAD)) { m ->
+            items.forEach { BarFace(it, true, accent, m) }
         }
         Box(
             Modifier.fillMaxSize().drawWithCache {
                 val layer = obtainGraphicsLayer()
                 val shape = Path()
-                val glass = if (Build.VERSION.SDK_INT >= 33 && style != GlassStyle.SOLID) ClearLens() else null
+                val drops = Drops()
+                val glass = if (Build.VERSION.SDK_INT >= 33 && style != GlassStyle.SOLID) Lens().also { it.px = 1.dp.toPx(); it.shadeFall = 5.dp.toPx() } else null
                 onDrawBehind {
                     val alpha = seen.value
                     if (alpha <= 0.01f) return@onDrawBehind
                     val r = lens()
                     val up = lift.value.coerceIn(0f, 1.2f)
                     shape.rewind()
-                    shape.addRoundRect(RoundRect(r, CornerRadius(r.height / 2)))
+                    shape.addRoundRect(RoundRect(r, CornerRadius(round(r))))
                     if (up < 0.01f) {
                         drawPath(shape, veil, alpha = alpha)
                         lit.alpha = alpha
@@ -230,25 +267,32 @@ fun GlassBar(items: List<BarItem>, on: Int, modifier: Modifier = Modifier, tabs:
                     val zoom = 1 + 0.2f * up
                     val inside: DrawScope.() -> Unit = {
                         if (backdrop != null) translate(backdrop.origin.x - at.x, backdrop.origin.y - at.y) { drawLayer(backdrop.layer) }
-                        scale(zoom, zoom, r.center) { drawLayer(strip); drawLayer(lit) }
+                        scale(zoom, zoom, r.center) {
+                            if (pool != null) translate(pool.origin.x - at.x, pool.origin.y - at.y) { drawLayer(pool.layer) } else drawLayer(strip)
+                            drawLayer(lit)
+                        }
                     }
-                    val tint = veil.copy(alpha = veil.alpha * (1 - 0.55f * up.coerceAtMost(1f)))
+                    val tint = veil.copy(alpha = veil.alpha * (1 - 0.6f * up.coerceAtMost(1f)))
                     if (glass != null && Build.VERSION.SDK_INT >= 33) {
-                        val bevel = r.height * 0.3f
-                        layer.renderEffect = glass.effect(r.width, r.height, bevel, bevel * 0.42f * up, 1.dp.toPx(), (if (dark) 1.5f else 2f) * up, 1 + 0.15f * up, tint)
+                        val room = 18.dp.toPx()
+                        drops.clear()
+                        drops.add(room, room, r.width, r.height, round(r))
+                        // The end it is heading for is the heavier one.
+                        val lean = sway.lean * 0.13f * up.coerceAtMost(1f)
+                        glass.taper = if (upright) Offset(0f, lean) else Offset(lean, 0f)
+                        glass.bevel = minOf(r.width, r.height) * 0.36f
+                        glass.depth = glass.bevel * 0.62f * up
+                        glass.shine = (if (dark) 1.45f else 2f) * up
+                        glass.vivid = 1 + 0.18f * up
+                        glass.tint = tint
+                        glass.shade = 0.3f * up.coerceAtMost(1f)
+                        glass.shadeReach = 15.dp.toPx()
+                        layer.renderEffect = glass.effect(drops, 0f, null)
                         layer.alpha = alpha
-                        layer.record(IntSize(ceil(r.width).toInt().coerceAtLeast(1), ceil(r.height).toInt().coerceAtLeast(1))) {
-                            translate(-r.left, -r.top) { inside() }
+                        layer.record(IntSize(ceil(r.width + 2 * room).toInt().coerceAtLeast(1), ceil(r.height + 2 * room).toInt().coerceAtLeast(1))) {
+                            translate(room - r.left, room - r.top) { inside() }
                         }
-                        // A soft shadow below, so it reads as lifted off the strip.
-                        for (k in 1..4) {
-                            val grow = k * 2.dp.toPx() * up
-                            drawRoundRect(
-                                Color.Black.copy(alpha = 0.055f * up.coerceAtMost(1f) * alpha),
-                                Offset(r.left - grow, r.top - grow + 3.dp.toPx() * up), Size(r.width + 2 * grow, r.height + 2 * grow), CornerRadius(r.height / 2 + grow),
-                            )
-                        }
-                        translate(r.left, r.top) { drawLayer(layer) }
+                        translate(r.left - room, r.top - room) { drawLayer(layer) }
                     } else {
                         clipPath(shape) { inside(); drawRect(tint, r.topLeft, r.size) }
                         drawPath(shape, edge, alpha = alpha * up.coerceAtMost(1f), style = Stroke(1.dp.toPx()))

@@ -19,8 +19,8 @@ android {
         manifestPlaceholders["releasesRepository"] = releasesRepository
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.6.5"
+        versionCode = 13
+        versionName = "0.7.0"
         // Android refuses to install an app without its kind of native code (INSTALL_FAILED_NO_MATCHING_ABIS).
         // scripts/build-android-core.sh builds the Rust core for the same list.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }

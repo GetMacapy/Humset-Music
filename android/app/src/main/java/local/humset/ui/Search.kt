@@ -164,7 +164,7 @@ fun SearchScreen() {
         // The title steps aside for the results, as the field moves up into its place.
         var typing by remember { mutableStateOf(false) }
         val bare = text.isEmpty() && !typing
-        AnimatedVisibility(bare) { TabHeader("Search") }
+        AnimatedVisibility(bare, Modifier.sides()) { TabHeader("Search") }
         AnimatedVisibility(!bare) { Spacer(Modifier.statusBarsPadding().height(10.dp)) }
         SearchField(text, onFocus = { typing = it }, onChange = {
             text = it
@@ -186,7 +186,7 @@ fun SearchScreen() {
 private fun SearchField(text: String, onFocus: (Boolean) -> Unit, onChange: (String) -> Unit, onSubmit: () -> Unit) {
     val focus = remember { FocusRequester() }
     Row(
-        Modifier.padding(horizontal = INSET.dp).padding(top = 2.dp, bottom = 10.dp).fillMaxWidth().height(46.dp)
+        Modifier.sides().padding(horizontal = INSET.dp).padding(top = 2.dp, bottom = 10.dp).fillMaxWidth().height(46.dp)
             .glass(CircleShape, alpha = 0.1f).clip(CircleShape)
             .clickable { focus.requestFocus() }.padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -227,10 +227,11 @@ private fun BrowseWall(recent: List<String>, onRecent: (String) -> Unit, onForge
             if (!e.isCancel) error = e.friendly()
         }
     }
+    val across = if (LocalWindow.current.width >= 600.dp) 4 else 2
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = dockSpace()) {
         if (recent.isNotEmpty()) {
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = INSET.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(Modifier.toEdges(), contentPadding = shelfSpace(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(recent.take(10), key = { it }) { q ->
                         Row(
                             Modifier.pressable(CircleShape, label = "Search") { onRecent(q) }.background(veil(0.085f)).height(38.dp).padding(start = 14.dp),
@@ -250,11 +251,11 @@ private fun BrowseWall(recent: List<String>, onRecent: (String) -> Unit, onForge
                     item(key = "t:" + group.title) {
                         ShelfHeading(group.title, Modifier.padding(top = 20.dp, bottom = 8.dp))
                     }
-                    group.moods.chunked(2).forEach { pair ->
+                    group.moods.chunked(across).forEach { pair ->
                         item(key = "m:" + group.title + pair.first().params) {
                             Row(Modifier.padding(horizontal = INSET.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 pair.forEach { m -> MoodTile(m, Modifier.weight(1f)) }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                repeat(across - pair.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -382,16 +383,16 @@ private fun Results(
     val app = App.instance
     val nav = LocalNav.current
     Column {
-        LazyRow(contentPadding = PaddingValues(horizontal = INSET.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(contentPadding = shelfSpace(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(SearchFilter.entries) { f ->
                 Chip(f.name.lowercase().replaceFirstChar { it.uppercase() }, f == filter) { setFilter(f) }
             }
         }
         Spacer(Modifier.height(8.dp))
         when {
-            error != null -> ErrorState(error, retry)
-            page == null || (searching && page.filter != filter) -> GhostRows(modifier = Modifier.padding(top = 12.dp))
-            page.shelves.isEmpty() -> EmptyState("No matches", "Try fewer words, or check the spelling.")
+            error != null -> Box(Modifier.sides()) { ErrorState(error, retry) }
+            page == null || (searching && page.filter != filter) -> GhostRows(modifier = Modifier.sides().padding(top = 12.dp))
+            page.shelves.isEmpty() -> Box(Modifier.sides()) { EmptyState("No matches", "Try fewer words, or check the spelling.") }
             else -> LazyColumn(contentPadding = dockSpace(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 page.shelves.forEachIndexed { i, shelf ->
                     if (shelf.style == ShelfStyle.TOP && shelf.items.isNotEmpty()) {

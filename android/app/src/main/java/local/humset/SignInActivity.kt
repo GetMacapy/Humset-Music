@@ -1,5 +1,6 @@
 package local.humset
 
+import androidx.compose.foundation.layout.displayCutoutPadding
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -87,7 +88,7 @@ class SignInActivity : ComponentActivity() {
         setContent {
             HumsetTheme {
                 BackHandler { if (view.canGoBack()) view.goBack() else finish() }
-                Column(Modifier.fillMaxSize().background(LocalPalette.current.ground).statusBarsPadding().navigationBarsPadding().imePadding()) {
+                Column(Modifier.fillMaxSize().background(LocalPalette.current.ground).statusBarsPadding().navigationBarsPadding().displayCutoutPadding().imePadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         RoundButton(Icons.Rounded.Close, "Cancel", 40.dp) { finish() }
                         Row(Modifier.weight(1f).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {

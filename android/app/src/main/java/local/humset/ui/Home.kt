@@ -92,10 +92,10 @@ import uniffi.humset_core.Track
 fun TabHeader(title: String, actions: @Composable () -> Unit = {}) {
     val nav = LocalNav.current
     Row(
-        Modifier.statusBarsPadding().padding(start = INSET.dp, end = INSET.dp, top = 18.dp, bottom = 8.dp),
+        Modifier.statusBarsPadding().padding(start = INSET.dp, end = INSET.dp, top = if (short) 8.dp else 18.dp, bottom = if (short) 2.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(title, style = display(31), modifier = Modifier.weight(1f).semantics { heading() })
+        Text(title, style = display(if (short) 26 else 31), modifier = Modifier.weight(1f).semantics { heading() })
         actions()
         RoundButton(Icons.Outlined.Settings, "Settings", 40.dp) { nav.openSettings() }
     }
@@ -158,7 +158,7 @@ fun HomeScreen() {
             if (prefs.showMoods) {
                 moods.firstOrNull()?.let { g ->
                     item(key = "moods") {
-                        LazyRow(contentPadding = PaddingValues(horizontal = INSET.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(Modifier.toEdges(), contentPadding = shelfSpace(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(g.moods, key = { it.params }) { m ->
                                 Chip(m.title, false) {
                                     nav.moodColors[m.params] = Color(m.color.toInt()).copy(alpha = 1f)
@@ -195,7 +195,7 @@ private fun JumpBackIn(recent: List<Track>) {
     val nav = LocalNav.current
     Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShelfHeading("Recently played", open = { nav.open(PageId.History) })
-        LazyRow(contentPadding = PaddingValues(horizontal = INSET.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(Modifier.toEdges(), contentPadding = shelfSpace(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(recent, key = { it.id }) { ItemCard(Item.Song(it), 128.dp) }
         }
     }
@@ -354,7 +354,7 @@ fun LocalPlaylistScreen(id: String) {
     var menu by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     if (p == null) {
-        Column { Spacer(Modifier.statusBarsPadding().height(56.dp)); EmptyState("This playlist is gone", "It was deleted from your library.") }
+        Column(Modifier.sides()) { Spacer(Modifier.statusBarsPadding().height(56.dp)); EmptyState("This playlist is gone", "It was deleted from your library.") }
         TopBar(null, false)
         return
     }

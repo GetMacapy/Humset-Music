@@ -342,11 +342,12 @@ private fun NowDownloading() {
     }
 }
 
-/** Two across on a phone, four on a wide screen. */
+/** Two across on a phone, and as many as fit comfortably on a wider screen. */
 @Composable
 fun gridCells(): Pair<Dp, Int> {
-    val window = LocalWindow.current.width
-    return if (window >= 600.dp) (window - 100.dp - 40.dp - 42.dp) / 4 to 4 else (window - 40.dp - 14.dp) / 2 to 2
+    val room = LocalWindow.current.width - LocalSides.current.let { it.start + it.end } - (INSET * 2).dp
+    val n = if (room < 500.dp) 2 else (room / 168.dp).toInt().coerceIn(3, 7)
+    return (room - 14.dp * (n - 1)) / n to n
 }
 
 @Composable
@@ -385,7 +386,7 @@ fun KeptScreen(key: String) {
     val list = rememberLazyListState()
     val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
     if (p == null) {
-        Column { Spacer(Modifier.statusBarsPadding().height(56.dp)); EmptyState("Not downloaded any more", "The songs were removed from this phone.") }
+        Column(Modifier.sides()) { Spacer(Modifier.statusBarsPadding().height(56.dp)); EmptyState("Not downloaded any more", "The songs were removed from this phone.") }
         TopBar(null, false)
         return
     }
@@ -404,22 +405,20 @@ fun KeptScreen(key: String) {
 /** The top of a list kept on this phone: its cover, its name, how long it is, and Play. */
 @Composable
 fun ListHeader(covers: List<String>, title: String, about: String, tracks: List<Track>, pack: Pack, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    val side = (LocalWindow.current.width * 0.5f).coerceIn(150.dp, 230.dp)
-    Box {
-        CoverWash(covers.firstOrNull(), Modifier.fillMaxWidth().height(side + 190.dp))
-        Column(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(top = 62.dp, start = INSET.dp, end = INSET.dp, bottom = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Mosaic(covers, side, 14.dp, icon)
-            Text(title, style = display(22), maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 18.dp))
+    val low = short
+    val side = if (low) (LocalWindow.current.height * 0.42f).coerceIn(120.dp, 180.dp) else (LocalWindow.current.width * 0.5f).coerceIn(150.dp, 230.dp)
+    Box(Modifier.toEdges()) {
+        CoverWash(covers.firstOrNull(), Modifier.fillMaxWidth().height(side + if (low) 130.dp else 190.dp))
+        CoverHeader(low, { Mosaic(covers, side, 14.dp, icon) }) { align ->
+            Text(title, style = display(22), maxLines = if (low) 2 else 3, overflow = TextOverflow.Ellipsis, textAlign = align)
             val secs = tracks.sumOf { (it.durationSecs ?: 0u).toLong() }
             val line = listOf(about, songs(tracks.size), if (secs > 0) formatTime(secs.toDouble()) else "").filter { it.isNotEmpty() }.joinToString("  ·  ")
-            Text(line, style = sans(14, FontWeight.Normal, Ink2), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            Text(line, style = sans(14, FontWeight.Normal, Ink2), textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (tracks.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(if (low) 6.dp else 12.dp))
                 PlayRow(tracks, pack)
             }
+            if (!low) Spacer(Modifier.height(10.dp))
         }
     }
 }

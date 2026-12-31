@@ -1,5 +1,10 @@
 package local.humset.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Stable
@@ -31,14 +36,26 @@ class Expand(private val scope: CoroutineScope) {
     // All in window pixels. Plain fields: they are read only while drawing, which the moving number already redoes.
     /** The play bar and its cover, where the player starts and ends. */
     var bar = Rect.Zero
+        private set
     var barArt = Rect.Zero
+        private set
+    /** The whole app, which sinks back under the player; places on it are measured as if it didn't. */
+    var ground: LayoutCoordinates? = null
     var barRound = 0f
     /** The big cover, as it sits in the open player, and how round it is. */
     var art = Rect.Zero
     var artRound = 0f
-    var screen = Size.Zero
+    /** State, unlike the rest: when the phone turns with the player open, nothing else asks for a new drawing. */
+    var screen by mutableStateOf(Size.Zero)
     /** The screen's own corner radius, which the card has while it moves. */
     var corner = 0f
+
+    fun barAt(c: LayoutCoordinates, round: Float) { bar = still(c); barRound = round }
+    fun artAt(c: LayoutCoordinates) { barArt = still(c) }
+
+    // Kept up to date with the player open too: the phone may turn meanwhile, and the bar with it.
+    private fun still(c: LayoutCoordinates): Rect =
+        ground?.takeIf { it.isAttached }?.localBoundingBoxOf(c, clipBounds = false) ?: c.boundsInRoot()
 
     /** Clamped, for geometry; the spring itself may overshoot a hair. */
     val e: Float get() = p.value.coerceIn(0f, 1f)

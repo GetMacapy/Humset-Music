@@ -16,7 +16,7 @@ Good places to start:
 | What | Mac (`mac/app/`) | Android (`android/app/src/main/java/local/humset/`) |
 | --- | --- | --- |
 | Settings | `Models/Prefs.swift` | `Prefs.kt` |
-| Themes and glass | `Images/Look.swift` | `ui/Theme.kt`, `ui/Glass.kt` |
+| Themes and glass | `Images/Look.swift` | `ui/Theme.kt`, `ui/Glass.kt`, `ui/Jelly.kt` |
 | Playback | `Player/PlayerController.swift`, `Player/SongFeed.swift` | `Player.kt`, `Audio.kt` |
 | Equalizer | `Player/Sound.swift` | `Audio.kt` |
 | Downloads | `Models/Downloads.swift` | `Downloads.kt` |
@@ -68,6 +68,15 @@ Needs JDK 21, the Android SDK with an NDK, and Rust with the Android targets:
 This writes `dist/Humset-Music.apk`. The scripts are written for a Mac, and use the SDK in `ANDROID_HOME`, or
 `~/Library/Android/sdk`. The app is signed with your own debug key, so it can't be installed over a downloaded release,
 and won't update to one.
+
+### Glass
+
+`ui/Glass.kt` holds the material, one shader for every floating part. `ui/Jelly.kt` holds how it moves: `Jelly` is what
+a finger does to a piece of glass, `Sway` how a moving part stretches and settles. The dock's three pieces are drawn as
+one body of glass in `ui/Dock.kt`, so they can run together. Glass follows two settings, Glass and Motion; with motion
+off it holds still.
+
+The launcher icon is drawn by `scripts/render-android-icon.py`, which needs numpy, pillow and scipy.
 
 ### Releases
 

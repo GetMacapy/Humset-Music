@@ -1,15 +1,16 @@
 package local.humset.ui
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Immutable
 import coil3.request.ImageRequest
 import local.humset.packKey
 import local.humset.Pack
 import androidx.compose.material.icons.rounded.Download
 import android.content.Context
 import android.content.Intent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -23,7 +24,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,13 +33,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -114,7 +112,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -123,7 +120,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlin.math.PI
@@ -158,8 +154,41 @@ val LocalPlayer = staticCompositionLocalOf<State<PlayerState>> { error("no playe
 val LocalDock = staticCompositionLocalOf { 160.dp }
 val LocalWindow = staticCompositionLocalOf { DpSize(400.dp, 800.dp) }
 
+/** What the sides of a page keep clear of: the tabs standing on wide screens, a camera hole, side navigation. */
+@Immutable
+data class Sides(val start: Dp = 0.dp, val end: Dp = 0.dp)
+
+val LocalSides = compositionLocalOf { Sides() }
+
+/** A phone on its side: plenty of width, hardly any height. */
+val short: Boolean
+    @Composable @ReadOnlyComposable get() = LocalWindow.current.let { it.height < 480.dp && it.width > it.height }
+
+/** A list's own padding: it fills the screen, so things can scroll under the glass, and its content keeps clear of it. */
 @Composable
-fun dockSpace(top: Dp = 0.dp) = PaddingValues(top = top, bottom = LocalDock.current + 20.dp)
+fun dockSpace(top: Dp = 0.dp) = LocalSides.current.let { PaddingValues(start = it.start, top = top, end = it.end, bottom = LocalDock.current + 20.dp) }
+
+/** The same room at the sides, for what isn't in a list. */
+@Composable
+fun Modifier.sides(): Modifier = LocalSides.current.let { padding(start = it.start, end = it.end) }
+
+/** Undoes [sides] for one element, so that a shelf or a picture runs to both edges of the screen. */
+@Composable
+fun Modifier.toEdges(): Modifier {
+    val s = LocalSides.current
+    if (s.start == 0.dp && s.end == 0.dp) return this
+    return layout { m, c ->
+        val a = s.start.roundToPx()
+        val full = c.maxWidth + a + s.end.roundToPx()
+        val p = m.measure(c.copy(minWidth = full, maxWidth = full))
+        layout(c.maxWidth, p.height) { p.place(-a, 0) }
+    }
+}
+
+/** The padding inside a sideways-scrolling row that goes [toEdges]. */
+@Composable
+fun shelfSpace(inset: Dp = INSET.dp, vertical: Dp = 0.dp) =
+    LocalSides.current.let { PaddingValues(start = it.start + inset, top = vertical, end = it.end + inset, bottom = vertical) }
 
 // ----- items -----
 
@@ -230,7 +259,7 @@ fun rememberFeel(): Feel {
     return remember(h, on) { Feel(h, on) }
 }
 
-/** Things you press sink a little and spring back. */
+/** Things you press sink a little and spring back, wide before tall, the way something soft would. */
 @Composable
 fun Modifier.pressable(
     shape: Shape? = null,
@@ -242,10 +271,11 @@ fun Modifier.pressable(
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val s = animateFloatAsState(if (pressed) scaleTo else 1f, if (pressed) spring(1f, 1400f) else spring(0.52f, 460f), label = "press")
+    val sx = animateFloatAsState(if (pressed) scaleTo else 1f, if (pressed) spring(0.8f, 1100f) else spring(0.36f, 420f), label = "press")
+    val sy = animateFloatAsState(if (pressed) scaleTo else 1f, if (pressed) spring(1f, 1400f) else spring(0.4f, 250f), label = "press")
     val feel = rememberFeel()
     return this
-        .graphicsLayer { scaleX = s.value; scaleY = s.value }
+        .graphicsLayer { scaleX = sx.value; scaleY = sy.value }
         .then(if (shape != null) Modifier.clip(shape) else Modifier)
         .combinedClickable(
             interactionSource = source, indication = null, role = Role.Button, onClickLabel = label,
@@ -715,7 +745,7 @@ fun ItemCard(item: Item, size: Dp = 156.dp) {
 fun Carousel(shelf: Shelf) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (shelf.title.isNotEmpty()) ShelfHeading(shelf.title)
-        LazyRow(contentPadding = PaddingValues(horizontal = INSET.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(Modifier.toEdges(), contentPadding = shelfSpace(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // YouTube sometimes lists the same thing twice in a shelf; a plain key would crash.
             itemsIndexed(shelf.items, key = { i, it -> "$i:${it.key}" }) { _, it -> ItemCard(it) }
         }
@@ -729,7 +759,7 @@ fun SongColumns(title: String, songs: List<Track>, detail: String? = null) {
     val width = (LocalWindow.current.width - 44.dp).coerceIn(240.dp, 340.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ShelfHeading(title, detail = detail)
-        LazyRow(contentPadding = PaddingValues(horizontal = 6.dp)) {
+        LazyRow(Modifier.toEdges(), contentPadding = shelfSpace(6.dp)) {
             items(songs.chunked(4)) { column ->
                 Column(Modifier.width(width)) { column.forEachIndexed { i, t -> CompactSong(t, i < column.lastIndex) { app.player.startRadio(t) } } }
             }
@@ -862,9 +892,10 @@ fun PrimaryPill(label: String, modifier: Modifier = Modifier, icon: ImageVector?
 @Composable
 fun RoundButton(icon: ImageVector, label: String, size: Dp = 44.dp, modifier: Modifier = Modifier, tint: Color = Ink1, onClick: () -> Unit) {
     val floating = LocalBackdrop.current != null
+    val jelly = if (floating) rememberJelly() else null
     Box(
-        modifier.size(size).pressable(scaleTo = 0.9f, haptic = true, onClick = onClick)
-            .then(if (floating) Modifier.liquidGlass(size / 2, tintAlpha = 0.3f, lift = 8.dp) else Modifier.glass(CircleShape, alpha = 0.11f)),
+        modifier.size(size).gives(jelly).pressable(scaleTo = if (floating) 1.06f else 0.9f, haptic = true, onClick = onClick)
+            .then(if (floating) Modifier.liquidGlass(size / 2, tintAlpha = 0.26f, lift = 9.dp, soften = 5.dp, jelly = jelly) else Modifier.glass(CircleShape, alpha = 0.11f)),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = tint, modifier = Modifier.size(size * 0.5f)) }
 }
@@ -889,29 +920,5 @@ fun SoftChip(onClick: () -> Unit, content: @Composable () -> Unit) {
 
 // ----- floating bars -----
 
+/** One place in a [GlassBar]. */
 class BarItem(val icon: ImageVector, val iconOn: ImageVector, val label: String)
-
-/** The same strip standing up, for wide screens. */
-@Composable
-fun GlassRail(items: List<BarItem>, on: Int, modifier: Modifier = Modifier, pick: (Int) -> Unit) {
-    val feel = rememberFeel()
-    val each = 64.dp
-    Box(modifier.width(76.dp).liquidGlass(30.dp).padding(4.dp)) {
-        val y by animateDpAsState(each * on.coerceAtLeast(0), spring(0.78f, Spring.StiffnessMediumLow), label = "lens")
-        Box(Modifier.offset { IntOffset(0, y.roundToPx()) }.fillMaxWidth().height(each).background(veil(0.13f), RoundedCornerShape(26.dp)))
-        Column { items.forEachIndexed { i, it -> BarButton(it, i == on, true, Modifier.fillMaxWidth().height(each)) { feel.tick(); pick(i) } } }
-    }
-}
-
-@Composable
-private fun BarButton(item: BarItem, on: Boolean, tab: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c by animateColorAsState(if (on) LocalTint.current.accent else Ink1.copy(alpha = 0.78f), label = item.label)
-    Column(
-        modifier.clip(CircleShape).clickable(remember { MutableInteractionSource() }, null, role = if (tab) Role.Tab else Role.Button, onClick = onClick)
-            .then(if (tab) Modifier.semantics { selected = on } else Modifier),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(if (on) item.iconOn else item.icon, null, tint = c, modifier = Modifier.size(23.dp))
-        Text(item.label, style = sans(11, if (on) FontWeight.SemiBold else FontWeight.Medium, c), maxLines = 1)
-    }
-}

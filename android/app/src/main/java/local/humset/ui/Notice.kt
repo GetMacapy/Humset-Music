@@ -1,10 +1,12 @@
 package local.humset.ui
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,9 +47,9 @@ fun NoticeBar(modifier: Modifier) {
         delay(if (n.action != null) 6_000 else 3_200)
         if (app.notice.value === n) app.notice.value = null
     }
-    AnimatedVisibility(notice != null, modifier, enter = fadeIn(tween(150)) + slideInVertically(tween(200)) { it / 3 }, exit = fadeOut(tween(150))) {
+    AnimatedVisibility(notice != null, modifier, enter = fadeIn(tween(150)) + scaleIn(if (LocalMotion.current) spring(0.5f, 420f) else tween(150), 0.86f), exit = fadeOut(tween(150)) + scaleOut(tween(150), 0.94f)) {
         val n = shown ?: return@AnimatedVisibility
-                Row(
+        Row(
             Modifier.padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().liquidGlass(24.dp, tintAlpha = 0.6f).clip(RoundedCornerShape(24.dp))
                 .clickable(onClickLabel = "Dismiss") { app.notice.value = null }
                 .semantics { liveRegion = LiveRegionMode.Polite }.padding(start = 18.dp, end = 8.dp),
