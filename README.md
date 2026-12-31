@@ -73,9 +73,10 @@ other, so you can start a song on one and carry on with it on the other.
 
 ### Android
 
-Needs Android 10 or later. One APK works on 64-bit and 32-bit ARM phones, and on x86_64 emulators.
+Needs Android 10 or later. Runs on 64-bit and 32-bit ARM phones, and on x86_64 devices.
 
-1. Download the APK from the [latest release](https://github.com/GetMacapy/humset-music/releases/latest).
+1. Download an APK from the [latest release](https://github.com/GetMacapy/humset-music/releases/latest). `arm64-v8a` is
+   for nearly all phones, `armeabi-v7a` for old 32-bit ones, and `all` works everywhere but is more than twice the size.
 2. Open it, and allow your browser or file manager to install apps if Android asks.
 3. That's it. New versions show up in the app, under **Settings › Updates**.
 

@@ -87,6 +87,9 @@ The app finds new versions in the releases of `GetMacapy/humset-music`. Set `HUM
 2. Commit and push.
 3. Run `scripts/release-android.sh "What changed"`.
 
+A release has three APKs: one for each kind of phone, and `-all` for every device. The updater takes the one made for the
+phone. Versions up to 0.7.0 take whichever GitHub lists first, so `-all` has to stay first by name.
+
 An update is installed only if it is newer and signed with the same key as the installed app.
 
 ## Phone and Mac together

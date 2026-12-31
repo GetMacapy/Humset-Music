@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the Rust core for every kind of Android device and regenerate the Kotlin bindings.
-# The list must match abiFilters in android/app/build.gradle.kts.
+# The list must match allAbis in android/app/build.gradle.kts.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"

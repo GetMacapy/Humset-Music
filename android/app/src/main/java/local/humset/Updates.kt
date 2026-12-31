@@ -176,7 +176,10 @@ class Updates(private val app: App, private val scope: CoroutineScope) {
             if (c.responseCode != 200) error("GitHub answered ${c.responseCode}")
             val o = JSONObject(c.inputStream.bufferedReader().readText())
             val assets = o.optJSONArray("assets") ?: return null
-            val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
+            val apks = (0 until assets.length()).map { assets.getJSONObject(it) }.filter { it.optString("name").endsWith(".apk") }
+            // The small app made for this phone, else the one for every device.
+            val apk = apks.firstOrNull { it.optString("name").endsWith("-${Build.SUPPORTED_ABIS.first()}.apk") }
+                ?: apks.firstOrNull { it.optString("name").endsWith("-all.apk") } ?: apks.firstOrNull() ?: return null
             return Release(
                 o.optString("tag_name").removePrefix("v"), o.optString("body"), apk.getString("url"),
                 apk.optLong("size"), o.optString("html_url"),

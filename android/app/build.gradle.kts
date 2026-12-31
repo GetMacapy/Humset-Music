@@ -10,6 +10,12 @@ require(releasesRepository.isEmpty() || releasesRepository.matches(Regex("[A-Za-
     "HUMSET_RELEASES_REPO must be a GitHub repository in owner/repo form."
 }
 
+// The kinds of device to build for: all of them in one app, or only those named in -Pabis=arm64-v8a.
+// scripts/build-android-core.sh builds the Rust core for the same list.
+val allAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+val abis = providers.gradleProperty("abis").orNull?.split(",")?.map { it.trim() } ?: allAbis
+require(abis.isNotEmpty() && allAbis.containsAll(abis)) { "-Pabis must be some of ${allAbis.joinToString(",")}." }
+
 android {
     namespace = "local.humset"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -19,11 +25,11 @@ android {
         manifestPlaceholders["releasesRepository"] = releasesRepository
         minSdk = 29
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.7.0"
+        versionCode = 14
+        versionName = "0.7.1"
         // Android refuses to install an app without its kind of native code (INSTALL_FAILED_NO_MATCHING_ABIS).
-        // scripts/build-android-core.sh builds the Rust core for the same list.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        // Each kind adds about 20 MB, so releases also have one app for each kind of phone.
+        ndk { abiFilters += abis }
     }
 
     buildTypes {
